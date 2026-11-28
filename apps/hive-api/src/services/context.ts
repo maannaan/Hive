@@ -1,6 +1,7 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '@hive/database';
 import {
+  projectContextShares,
   projects,
   workspaceContextItems,
   workspaceCredentials,
@@ -12,6 +13,7 @@ import {
   assertWorkspaceCanSync,
   computeManifestHash,
   DomainError,
+  isShareDiscoverable,
   itemKey,
   normalizeWorkspacePermissions,
   type ContextItemType,
@@ -566,26 +568,40 @@ export async function syncContext(
   };
 }
 
+/**
+ * Project-scoped context inventory — same eligibility as shared-context list/search.
+ * Joins `project_context_shares` and applies canonical `isShareDiscoverable`
+ * (including sticky `userRemovedAt`). Does not expose private workspace-local items.
+ */
 export async function listProjectContext(db: Database, userId: string, projectId: string) {
-  // M3: project membership alone must not expose all workspace-local content.
-  // Prefer shared-context discovery APIs; this aggregate only includes opted-in workspaces.
   await requireProjectAccess(db, userId, projectId);
+
   const rows = await db
     .select({
+      share: projectContextShares,
       item: workspaceContextItems,
       workspace: workspaces,
     })
-    .from(workspaceContextItems)
-    .innerJoin(workspaces, eq(workspaces.id, workspaceContextItems.workspaceId))
-    .where(
-      and(
-        eq(workspaceContextItems.projectId, projectId),
-        eq(workspaceContextItems.status, 'active'),
-        eq(workspaces.status, 'active'),
-      ),
-    );
+    .from(projectContextShares)
+    .innerJoin(
+      workspaceContextItems,
+      eq(workspaceContextItems.id, projectContextShares.sourceContextItemId),
+    )
+    .innerJoin(workspaces, eq(workspaces.id, projectContextShares.sourceWorkspaceId))
+    .where(eq(projectContextShares.projectId, projectId))
+    .orderBy(asc(projectContextShares.createdAt), asc(projectContextShares.id));
+
+  // Eligibility before any response assembly (this route has no pagination; filter is the total).
   return rows
-    .filter((row) => normalizeWorkspacePermissions(row.workspace.permissions).shareToProject)
+    .filter((row) =>
+      isShareDiscoverable({
+        shareStatus: row.share.status,
+        sourceItemStatus: row.item.status,
+        workspaceStatus: row.workspace.status,
+        workspacePermissions: normalizeWorkspacePermissions(row.workspace.permissions),
+        userRemovedAt: row.share.userRemovedAt,
+      }),
+    )
     .map((row) => serializeItem(row.item));
 }
 

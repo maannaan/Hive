@@ -6,6 +6,8 @@ import {
   ContextApprovalResponseSchema,
   ContextPreviewRequestSchema,
   ContextPreviewResponseSchema,
+  ContextSearchQuerySchema,
+  ContextSearchResponseSchema,
   ContextSyncRequestSchema,
   ContextSyncResponseSchema,
   DisconnectResponseSchema,
@@ -13,7 +15,7 @@ import {
   ListContextItemsResponseSchema,
   SyncStatusResponseSchema,
 } from '@hive/contracts';
-import { DomainError } from '@hive/domain';
+import { DomainError, type ContextItemType } from '@hive/domain';
 import { z } from 'zod';
 import { requireUserAuth, requireWorkspaceAuth } from '../plugins/auth.js';
 import {
@@ -28,9 +30,43 @@ import {
   previewContext,
   syncContext,
 } from '../services/context.js';
+import { assertSearchQueryPresent, searchWorkspaceLocalContext } from '../services/retrieval.js';
 
 export async function registerContextRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+
+  // Static `/context/search` before generic `/context` list paths.
+  typed.get(
+    '/api/v1/workspaces/:workspaceId/context/search',
+    {
+      preHandler: requireUserAuth,
+      schema: {
+        tags: ['retrieval'],
+        params: z.object({ workspaceId: z.string().uuid() }),
+        querystring: ContextSearchQuerySchema,
+        response: { 200: ContextSearchResponseSchema },
+      },
+    },
+    async (request) => {
+      assertSearchQueryPresent(request.query.q);
+      return searchWorkspaceLocalContext(
+        app.database.db,
+        request.authUser!.id,
+        request.params.workspaceId,
+        {
+          q: request.query.q,
+          limit: request.query.limit,
+          offset: request.query.offset,
+          ...(request.query.itemType
+            ? { itemType: request.query.itemType as ContextItemType }
+            : {}),
+          ...(request.query.sourceWorkspaceId
+            ? { sourceWorkspaceId: request.query.sourceWorkspaceId }
+            : {}),
+        },
+      );
+    },
+  );
 
   typed.post(
     '/api/v1/workspaces/:workspaceId/context/preview',

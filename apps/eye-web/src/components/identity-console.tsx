@@ -21,6 +21,8 @@ import {
   removeSharedProjectContext,
   reshareProjectContext,
   revokeWorkspace,
+  searchProjectContext,
+  searchWorkspaceContext,
   updateWorkspacePermissions,
 } from '../lib/api-client';
 import {
@@ -83,6 +85,18 @@ type SharedContextItem = {
   sourceItemKey: string;
 };
 
+type SearchResultItem = {
+  contextItemId: string;
+  shareId?: string | undefined;
+  sourceWorkspaceName: string;
+  itemType: string;
+  relativePath: string | null;
+  contentHash: string;
+  corpus: string;
+  score: number;
+  matchReasons: string[];
+};
+
 export function IdentityConsole() {
   const [user, setUser] = useState<StoredUser | null>(null);
   const [email, setEmail] = useState('');
@@ -109,6 +123,19 @@ export function IdentityConsole() {
     removedCount: number;
     staleCount: number;
   } | null>(null);
+  const [projectSearchQuery, setProjectSearchQuery] = useState('');
+  const [projectSearchResults, setProjectSearchResults] = useState<SearchResultItem[]>([]);
+  const [projectSearchTotal, setProjectSearchTotal] = useState<number | null>(null);
+  const [projectSearchError, setProjectSearchError] = useState<string | null>(null);
+  const [projectSearchLoading, setProjectSearchLoading] = useState(false);
+  const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState<Record<string, string>>({});
+  const [workspaceSearchResults, setWorkspaceSearchResults] = useState<
+    Record<string, SearchResultItem[]>
+  >({});
+  const [workspaceSearchError, setWorkspaceSearchError] = useState<Record<string, string | null>>(
+    {},
+  );
+  const [workspaceSearchLoading, setWorkspaceSearchLoading] = useState<Record<string, boolean>>({});
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -372,6 +399,10 @@ export function IdentityConsole() {
             setSelectedProjectId(event.target.value);
             setSharedItems([]);
             setSharedStatus(null);
+            setProjectSearchResults([]);
+            setProjectSearchTotal(null);
+            setProjectSearchError(null);
+            setProjectSearchQuery('');
           }}
         >
           <option value="">Select project</option>
@@ -474,6 +505,79 @@ export function IdentityConsole() {
                 ))
               )}
             </ul>
+
+            <div className="mt-4 space-y-2 border-t border-[color:rgba(20,32,27,0.08)] pt-3">
+              <h5 className="text-sm font-medium text-[color:var(--hive-forest)]">
+                Lexical search (shared)
+              </h5>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className="min-w-[12rem] flex-1 rounded border px-2 py-1 text-sm"
+                  placeholder="Search eligible shared context"
+                  value={projectSearchQuery}
+                  onChange={(event) => setProjectSearchQuery(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="rounded border px-2 py-1 text-xs"
+                  disabled={projectSearchLoading}
+                  onClick={() => {
+                    setProjectSearchLoading(true);
+                    setProjectSearchError(null);
+                    startTransition(() => {
+                      void (async () => {
+                        try {
+                          const result = await searchProjectContext(
+                            selectedProjectId,
+                            projectSearchQuery,
+                          );
+                          setProjectSearchResults(result.results);
+                          setProjectSearchTotal(result.total);
+                        } catch (err) {
+                          setProjectSearchResults([]);
+                          setProjectSearchTotal(null);
+                          setProjectSearchError(
+                            err instanceof Error ? err.message : 'Search failed',
+                          );
+                        } finally {
+                          setProjectSearchLoading(false);
+                        }
+                      })();
+                    });
+                  }}
+                >
+                  Search
+                </button>
+              </div>
+              {projectSearchLoading ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Searching…</p>
+              ) : null}
+              {projectSearchError ? (
+                <p className="text-xs text-red-700">{projectSearchError}</p>
+              ) : null}
+              {!projectSearchLoading &&
+              !projectSearchError &&
+              projectSearchTotal !== null &&
+              projectSearchResults.length === 0 ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">No matching results.</p>
+              ) : null}
+              <ul className="space-y-1 text-xs">
+                {projectSearchResults.map((item) => (
+                  <li
+                    key={item.contextItemId}
+                    className="rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                  >
+                    {item.relativePath ?? item.itemType} · {item.sourceWorkspaceName} · score{' '}
+                    {item.score} · {item.contentHash.slice(0, 12)}… · {item.matchReasons.join(', ')}
+                  </li>
+                ))}
+              </ul>
+              {projectSearchTotal !== null && projectSearchResults.length > 0 ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
+                  Showing {projectSearchResults.length} of {projectSearchTotal}
+                </p>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </section>
@@ -784,6 +888,88 @@ export function IdentityConsole() {
                       </li>
                     ))}
                   </ul>
+
+                  <div className="mt-3 space-y-2">
+                    <h6 className="text-xs font-medium text-[color:var(--hive-forest)]">
+                      Lexical search (workspace-local)
+                    </h6>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        className="min-w-[10rem] flex-1 rounded border px-2 py-1 text-sm"
+                        placeholder="Search this workspace"
+                        value={workspaceSearchQuery[workspace.id] ?? ''}
+                        onChange={(event) =>
+                          setWorkspaceSearchQuery((current) => ({
+                            ...current,
+                            [workspace.id]: event.target.value,
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="rounded border px-2 py-1 text-xs"
+                        disabled={Boolean(workspaceSearchLoading[workspace.id])}
+                        onClick={() => {
+                          setWorkspaceSearchLoading((current) => ({
+                            ...current,
+                            [workspace.id]: true,
+                          }));
+                          setWorkspaceSearchError((current) => ({
+                            ...current,
+                            [workspace.id]: null,
+                          }));
+                          startTransition(() => {
+                            void (async () => {
+                              try {
+                                const result = await searchWorkspaceContext(
+                                  workspace.id,
+                                  workspaceSearchQuery[workspace.id] ?? '',
+                                );
+                                setWorkspaceSearchResults((current) => ({
+                                  ...current,
+                                  [workspace.id]: result.results,
+                                }));
+                              } catch (err) {
+                                setWorkspaceSearchResults((current) => ({
+                                  ...current,
+                                  [workspace.id]: [],
+                                }));
+                                setWorkspaceSearchError((current) => ({
+                                  ...current,
+                                  [workspace.id]:
+                                    err instanceof Error ? err.message : 'Search failed',
+                                }));
+                              } finally {
+                                setWorkspaceSearchLoading((current) => ({
+                                  ...current,
+                                  [workspace.id]: false,
+                                }));
+                              }
+                            })();
+                          });
+                        }}
+                      >
+                        Search
+                      </button>
+                    </div>
+                    {workspaceSearchLoading[workspace.id] ? (
+                      <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Searching…</p>
+                    ) : null}
+                    {workspaceSearchError[workspace.id] ? (
+                      <p className="text-xs text-red-700">{workspaceSearchError[workspace.id]}</p>
+                    ) : null}
+                    <ul className="space-y-1 text-xs">
+                      {(workspaceSearchResults[workspace.id] ?? []).map((item) => (
+                        <li
+                          key={item.contextItemId}
+                          className="rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                        >
+                          {item.relativePath ?? item.itemType} · score {item.score} ·{' '}
+                          {item.matchReasons.join(', ')}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               </article>
             ))

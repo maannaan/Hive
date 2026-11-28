@@ -1,6 +1,7 @@
 import {
   AuthTokenResponseSchema,
   ContextActionResponseSchema,
+  ContextSearchResponseSchema,
   CreateOrganizationResponseSchema,
   CreateProjectResponseSchema,
   GetWorkspaceResponseSchema,
@@ -212,5 +213,38 @@ export async function reshareProjectContext(projectId: string, sourceContextItem
       method: 'POST',
       body: JSON.stringify({ sourceContextItemId }),
     }),
+  );
+}
+
+export async function searchProjectContext(
+  projectId: string,
+  query: string,
+  options: { limit?: number; offset?: number; itemType?: string; sourceWorkspaceId?: string } = {},
+) {
+  const params = new URLSearchParams({
+    q: query,
+    limit: String(options.limit ?? 20),
+    offset: String(options.offset ?? 0),
+  });
+  if (options.itemType) params.set('itemType', options.itemType);
+  if (options.sourceWorkspaceId) params.set('sourceWorkspaceId', options.sourceWorkspaceId);
+  return ContextSearchResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/context/search?${params.toString()}`),
+  );
+}
+
+export async function searchWorkspaceContext(
+  workspaceId: string,
+  query: string,
+  options: { limit?: number; offset?: number; itemType?: string } = {},
+) {
+  const params = new URLSearchParams({
+    q: query,
+    limit: String(options.limit ?? 20),
+    offset: String(options.offset ?? 0),
+  });
+  if (options.itemType) params.set('itemType', options.itemType);
+  return ContextSearchResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/context/search?${params.toString()}`),
   );
 }

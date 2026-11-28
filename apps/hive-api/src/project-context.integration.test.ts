@@ -717,4 +717,267 @@ describe.runIf(runIntegration)('shared project context', () => {
     });
     expect((finalList.json() as { total: number }).total).toBe(3);
   }, 120_000);
+
+  it('aligns project context list with shared-context and search eligibility (H4)', async () => {
+    appPromise = setup();
+    const app = await appPromise;
+    const suffix = Date.now() + 41;
+
+    const register = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        email: `share-h4-${suffix}@example.com`,
+        displayName: 'Share H4',
+        password: 'password-share-h41',
+      },
+    });
+    const user = register.json() as { token: string };
+
+    const org = await app.inject({
+      method: 'POST',
+      url: '/api/v1/organizations',
+      headers: authHeaders(user.token),
+      payload: { name: `H4 Org ${suffix}` },
+    });
+    const organizationId = (org.json() as { organization: { id: string } }).organization.id;
+    const project = await app.inject({
+      method: 'POST',
+      url: `/api/v1/organizations/${organizationId}/projects`,
+      headers: authHeaders(user.token),
+      payload: { name: `H4 Project ${suffix}` },
+    });
+    const projectId = (project.json() as { project: { id: string } }).project.id;
+
+    async function createEnrolledWorkspace(name: string) {
+      const wsCreate = await app.inject({
+        method: 'POST',
+        url: `/api/v1/projects/${projectId}/workspaces`,
+        headers: authHeaders(user.token),
+        payload: { name },
+      });
+      const created = wsCreate.json() as {
+        workspace: { id: string };
+        enrollmentCode: string;
+      };
+      const enroll = await app.inject({
+        method: 'POST',
+        url: '/api/v1/workspaces/enroll',
+        payload: { enrollmentCode: created.enrollmentCode },
+      });
+      return {
+        workspaceId: created.workspace.id,
+        credential: (enroll.json() as { credential: string }).credential,
+      };
+    }
+
+    const shared = await createEnrolledWorkspace(`H4 Shared ${suffix}`);
+    const privateWs = await createEnrolledWorkspace(`H4 Private ${suffix}`);
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/workspaces/${shared.workspaceId}/permissions`,
+      headers: authHeaders(user.token),
+      payload: {
+        permissions: {
+          allowInboundSync: true,
+          shareContext: true,
+          shareFiles: true,
+          shareToProject: true,
+        },
+      },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/workspaces/${privateWs.workspaceId}/permissions`,
+      headers: authHeaders(user.token),
+      payload: {
+        permissions: {
+          allowInboundSync: true,
+          shareContext: true,
+          shareFiles: true,
+          shareToProject: false,
+        },
+      },
+    });
+
+    await syncOneItem(app, shared.credential, shared.workspaceId, {
+      itemType: 'document',
+      relativePath: 'eligible.md',
+      contentHash: 'h4-hash-eligible-0001',
+      contentText: 'h4eligiblebody token',
+    });
+    await syncOneItem(app, shared.credential, shared.workspaceId, {
+      itemType: 'document',
+      relativePath: 'sticky.md',
+      contentHash: 'h4-hash-sticky-0001',
+      contentText: 'h4stickybody token',
+    });
+    await syncOneItem(app, privateWs.credential, privateWs.workspaceId, {
+      itemType: 'document',
+      relativePath: 'private.md',
+      contentHash: 'h4-hash-private-0001',
+      contentText: 'h4privatebody token',
+    });
+
+    async function projectListIds() {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/projects/${projectId}/context`,
+        headers: authHeaders(user.token),
+      });
+      expect(res.statusCode).toBe(200);
+      return (res.json() as { items: Array<{ id: string; relativePath: string | null }> }).items;
+    }
+
+    async function sharedListIds() {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/projects/${projectId}/shared-context?limit=100&offset=0`,
+        headers: authHeaders(user.token),
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        total: number;
+        items: Array<{ sourceContextItemId: string; relativePath: string | null }>;
+      };
+      return body;
+    }
+
+    async function searchIds(q: string) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/projects/${projectId}/context/search?q=${encodeURIComponent(q)}&limit=50`,
+        headers: authHeaders(user.token),
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json() as {
+        total: number;
+        results: Array<{ contextItemId: string; relativePath: string | null }>;
+      };
+    }
+
+    // Eligible share appears; private workspace item does not
+    let listItems = await projectListIds();
+    let sharedBody = await sharedListIds();
+    expect(listItems.map((i) => i.relativePath).sort()).toEqual(['eligible.md', 'sticky.md']);
+    expect(listItems.some((i) => i.relativePath === 'private.md')).toBe(false);
+    expect(sharedBody.total).toBe(2);
+    expect(listItems.map((i) => i.id).sort()).toEqual(
+      sharedBody.items.map((i) => i.sourceContextItemId).sort(),
+    );
+
+    const searchEligible = await searchIds('h4eligiblebody');
+    expect(searchEligible.results.some((r) => r.relativePath === 'eligible.md')).toBe(true);
+    expect(searchEligible.results.some((r) => r.relativePath === 'private.md')).toBe(false);
+
+    // Sticky remove: excluded from list, shared-context, and search; survives resync
+    const stickyShareRow = (
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/projects/${projectId}/shared-context`,
+          headers: authHeaders(user.token),
+        })
+      ).json() as {
+        items: Array<{ id: string; sourceContextItemId: string; relativePath: string | null }>;
+      }
+    ).items.find((i) => i.relativePath === 'sticky.md');
+    expect(stickyShareRow).toBeTruthy();
+    const stickyItemId = stickyShareRow!.sourceContextItemId;
+
+    const remove = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/projects/${projectId}/shared-context/${stickyShareRow!.id}`,
+      headers: authHeaders(user.token),
+    });
+    expect(remove.statusCode).toBe(200);
+
+    await syncOneItem(app, shared.credential, shared.workspaceId, {
+      itemType: 'document',
+      relativePath: 'sticky.md',
+      contentHash: 'h4-hash-sticky-0002',
+      contentText: 'h4stickybody token refreshed',
+    });
+
+    listItems = await projectListIds();
+    sharedBody = await sharedListIds();
+    expect(listItems.map((i) => i.relativePath)).toEqual(['eligible.md']);
+    expect(sharedBody.total).toBe(1);
+    expect(listItems.map((i) => i.id)).toEqual(sharedBody.items.map((i) => i.sourceContextItemId));
+    const searchSticky = await searchIds('h4stickybody');
+    expect(searchSticky.total).toBe(0);
+    expect(searchSticky.results.some((r) => r.contextItemId === stickyItemId)).toBe(false);
+
+    // shareToProject=false excludes remaining eligible item from all three surfaces
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/workspaces/${shared.workspaceId}/permissions`,
+      headers: authHeaders(user.token),
+      payload: { permissions: { shareToProject: false } },
+    });
+    listItems = await projectListIds();
+    sharedBody = await sharedListIds();
+    expect(listItems).toEqual([]);
+    expect(sharedBody.total).toBe(0);
+    expect((await searchIds('h4eligiblebody')).total).toBe(0);
+
+    // Re-enable sharing + explicit reshare restores sticky item when otherwise eligible
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/workspaces/${shared.workspaceId}/permissions`,
+      headers: authHeaders(user.token),
+      payload: { permissions: { shareToProject: true } },
+    });
+    // Sticky opt-out survives shareToProject toggle — still absent until explicit reshare
+    listItems = await projectListIds();
+    expect(listItems.some((i) => i.id === stickyItemId)).toBe(false);
+
+    const reshare = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/shared-context/reshare`,
+      headers: authHeaders(user.token),
+      payload: { sourceContextItemId: stickyItemId },
+    });
+    expect(reshare.statusCode).toBe(200);
+
+    listItems = await projectListIds();
+    sharedBody = await sharedListIds();
+    expect(listItems.map((i) => i.id).sort()).toEqual(
+      sharedBody.items.map((i) => i.sourceContextItemId).sort(),
+    );
+    expect(listItems.some((i) => i.id === stickyItemId)).toBe(true);
+    expect(
+      (await searchIds('h4stickybody')).results.some((r) => r.contextItemId === stickyItemId),
+    ).toBe(true);
+
+    // Deleted source excluded from list/shared/search
+    const eligibleId = listItems.find((i) => i.relativePath === 'eligible.md')!.id;
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/context/${eligibleId}`,
+      headers: authHeaders(user.token),
+    });
+    listItems = await projectListIds();
+    sharedBody = await sharedListIds();
+    expect(listItems.some((i) => i.id === eligibleId)).toBe(false);
+    expect(sharedBody.items.some((i) => i.sourceContextItemId === eligibleId)).toBe(false);
+    expect(
+      (await searchIds('h4eligiblebody')).results.some((r) => r.contextItemId === eligibleId),
+    ).toBe(false);
+    // Ineligible deleted item must not inflate shared total
+    expect(sharedBody.total).toBe(listItems.length);
+
+    // Disconnect → stale: remaining shares leave all three surfaces
+    await app.inject({
+      method: 'POST',
+      url: `/api/v1/workspaces/${shared.workspaceId}/context/disconnect`,
+      headers: authHeaders(shared.credential),
+    });
+    listItems = await projectListIds();
+    sharedBody = await sharedListIds();
+    expect(listItems).toEqual([]);
+    expect(sharedBody.total).toBe(0);
+    expect((await searchIds('h4stickybody')).total).toBe(0);
+  }, 180_000);
 });

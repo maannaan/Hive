@@ -186,6 +186,7 @@ function isRowDiscoverable(row: {
     sourceItemStatus: row.item.status,
     workspaceStatus: row.workspace.status,
     workspacePermissions: normalizeWorkspacePermissions(row.workspace.permissions),
+    userRemovedAt: row.share.userRemovedAt,
   });
 }
 

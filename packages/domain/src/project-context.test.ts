@@ -29,6 +29,8 @@ describe('project share discoverability', () => {
     expect(isShareDiscoverable({ ...base, shareStatus: 'stale' })).toBe(false);
     expect(isShareDiscoverable({ ...base, sourceItemStatus: 'deleted' })).toBe(false);
     expect(isShareDiscoverable({ ...base, workspaceStatus: 'revoked' })).toBe(false);
+    expect(isShareDiscoverable({ ...base, userRemovedAt: new Date() })).toBe(false);
+    expect(isShareDiscoverable({ ...base, userRemovedAt: null })).toBe(true);
   });
 
   it('hides inaccessible shares as NOT_FOUND', () => {

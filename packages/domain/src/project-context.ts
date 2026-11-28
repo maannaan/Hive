@@ -11,12 +11,15 @@ export function isShareDiscoverable(input: {
   sourceItemStatus: ContextItemStatus;
   workspaceStatus: WorkspaceStatus;
   workspacePermissions: WorkspacePermissions;
+  /** Sticky user opt-out; when set, share is never discoverable. */
+  userRemovedAt?: Date | string | null;
 }): boolean {
   return (
     input.shareStatus === 'active' &&
     input.sourceItemStatus === 'active' &&
     input.workspaceStatus === 'active' &&
-    input.workspacePermissions.shareToProject === true
+    input.workspacePermissions.shareToProject === true &&
+    !input.userRemovedAt
   );
 }
 

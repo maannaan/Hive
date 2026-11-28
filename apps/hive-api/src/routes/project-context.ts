@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
+  ContextSearchQuerySchema,
+  ContextSearchResponseSchema,
   GetSharedProjectContextResponseSchema,
   ListSharedProjectContextQuerySchema,
   ListSharedProjectContextResponseSchema,
@@ -9,6 +11,7 @@ import {
   ReshareProjectContextResponseSchema,
   SharedProjectContextStatusResponseSchema,
 } from '@hive/contracts';
+import type { ContextItemType } from '@hive/domain';
 import { z } from 'zod';
 import { requireUserAuth } from '../plugins/auth.js';
 import {
@@ -18,9 +21,42 @@ import {
   removeSharedProjectContext,
   reshareProjectContext,
 } from '../services/project-context.js';
+import { assertSearchQueryPresent, searchProjectSharedContext } from '../services/retrieval.js';
 
 export async function registerProjectContextRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+
+  typed.get(
+    '/api/v1/projects/:projectId/context/search',
+    {
+      preHandler: requireUserAuth,
+      schema: {
+        tags: ['retrieval'],
+        params: z.object({ projectId: z.string().uuid() }),
+        querystring: ContextSearchQuerySchema,
+        response: { 200: ContextSearchResponseSchema },
+      },
+    },
+    async (request) => {
+      assertSearchQueryPresent(request.query.q);
+      return searchProjectSharedContext(
+        app.database.db,
+        request.authUser!.id,
+        request.params.projectId,
+        {
+          q: request.query.q,
+          limit: request.query.limit,
+          offset: request.query.offset,
+          ...(request.query.itemType
+            ? { itemType: request.query.itemType as ContextItemType }
+            : {}),
+          ...(request.query.sourceWorkspaceId
+            ? { sourceWorkspaceId: request.query.sourceWorkspaceId }
+            : {}),
+        },
+      );
+    },
+  );
 
   typed.get(
     '/api/v1/projects/:projectId/shared-context',
