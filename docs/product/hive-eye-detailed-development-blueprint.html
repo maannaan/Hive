@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hive + Eye — Detailed Product & Development Blueprint</title>
+<style>
+:root{--ink:#172233;--muted:#5b6878;--line:#dce3eb;--soft:#f4f7fa;--accent:#5b4bdb;--teal:#168f86;--warn:#fff7e6}
+*{box-sizing:border-box}body{margin:0;background:#edf1f5;color:var(--ink);font:15px/1.68 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{max-width:1100px;margin:28px auto;background:#fff;padding:62px 76px;box-shadow:0 12px 45px #17203312}
+h1{font-size:47px;line-height:1.08;margin:12px 0}h2{font-size:29px;line-height:1.2;margin:46px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}h3{font-size:20px;line-height:1.3;margin:25px 0 9px}h4{font-size:16px;margin:18px 0 5px}
+p{margin:10px 0}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.subtitle{font-size:21px;color:var(--muted);max-width:850px}.hero{padding-bottom:35px;border-bottom:1px solid var(--line)}
+.pill{display:inline-block;padding:4px 11px;margin:4px 5px 0 0;border:1px solid #d8d3ff;border-radius:99px;background:#f3f1ff;color:#4435b7;font-size:12px;font-weight:700}
+.callout{margin:20px 0;padding:17px 20px;background:var(--soft);border-left:4px solid var(--accent);border-radius:0 9px 9px 0}.callout strong{display:block;margin-bottom:4px;font-size:17px}
+.warning{background:var(--warn);border-left-color:#d89a20}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{border:1px solid var(--line);border-radius:10px;padding:17px;background:#fff}.card h3{margin-top:0}.small{font-size:13px;color:var(--muted)}
+.diagram{border:1px solid var(--line);background:#fbfcfe;border-radius:11px;padding:18px;margin:18px 0;text-align:center}.layer{border:1px solid #d9deea;background:white;border-radius:8px;padding:12px;margin:8px auto;max-width:760px}.primary{background:#f3f1ff;border-color:#bdb5ff;font-weight:700}.arrow{color:var(--accent);font-weight:bold}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:10px 11px;border-bottom:1px solid var(--line)}th{background:var(--soft);font-weight:750}
+code{background:#f0f3f7;border-radius:4px;padding:2px 5px;font-size:.9em}pre{background:#f5f7fa;border:1px solid var(--line);border-radius:9px;padding:15px;overflow:auto;font-size:13px;line-height:1.5}
+ul,ol{padding-left:24px}li{margin:5px 0}.phase{border:1px solid var(--line);border-radius:12px;padding:21px;margin:22px 0}.phasehead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.phase-num{background:#f1efff;color:#4a3ac2;border-radius:8px;padding:6px 10px;font-weight:800}.phase h3{margin:5px 0}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:3px 9px}.footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+@media(max-width:760px){main{margin:0;padding:28px 20px}h1{font-size:35px}.grid,.grid3{grid-template-columns:1fr}}
+@media print{body{background:#fff}main{margin:0;padding:25px 35px;box-shadow:none}.phase,.card,.callout,.diagram{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body><main>
+<header class="hero">
+<div class="eyebrow">Product definition · Technical plan · Development phases</div>
+<h1>Hive + Eye</h1>
+<p class="subtitle">Detailed product and development blueprint for building a shared intelligence layer across people, projects, tools, agents, and systems—with a human interface for directing and verifying work.</p>
+<span class="pill">Living scope</span><span class="pill">Phase-based implementation</span><span class="pill">Shared team intelligence</span><span class="pill">Security-first execution</span>
+<p class="small">Working development blueprint · Version 1.0 · November 2026</p>
+</header>
+
+<h2>How to use this document</h2>
+<p>This is not a claim that the final scope of Hive + Eye is already settled. It is a development starting point that makes a few deliberate decisions so implementation can begin without locking the product into a narrow future.</p>
+<ul>
+<li><strong>Vision is broad; initial delivery is narrow.</strong> Build the foundation so more domains can be added later, but validate it with one workflow first.</li>
+<li><strong>Phases are capability gates.</strong> A phase is complete when its acceptance criteria pass—not merely when code has been written.</li>
+<li><strong>Scope can change at phase boundaries.</strong> New ideas go into the backlog and are evaluated against user value, architectural impact, and current reliability.</li>
+<li><strong>Prefer a vertical slice.</strong> Every major phase should eventually connect a real user request to a visible, testable result.</li>
+</ul>
+<div class="callout"><strong>Recommended first vertical slice</strong>Two developers work in separate project workspaces. Hive receives authorized project updates from both, maintains shared context, answers a cross-workspace question, identifies a dependency affected by a change, and presents a proposed next action in Eye. The action is approved, executed in a limited environment, and verified.</div>
+
+<h2>1. Product definition</h2>
+<h3>Hive — the intelligence and coordination platform</h3>
+<p>Hive is the core system that maintains structured context, discovers available capabilities, plans work, coordinates execution, enforces policy, and verifies outcomes. It should not be coupled to one UI, one model provider, one IDE, or one operating system.</p>
+<h3>Eye — the human command and visibility layer</h3>
+<p>Eye is the initial user-facing product. It lets people express goals, ask questions, review plans, observe progress, approve sensitive actions, and inspect results. Eye is a client of Hive—not the place where all intelligence and task state must live.</p>
+<h3>Product promise</h3>
+<div class="callout"><strong>Work independently. Maintain shared understanding.</strong>Individuals and teams can use different computers, IDEs, tools, and agents while Hive builds an authorized understanding of the connected work and helps coordinate it.</div>
+
+<h2>2. Initial scope decision</h2>
+<p>For development purposes, use this provisional scope until discovery provides evidence to change it.</p>
+<table><tr><th>Dimension</th><th>Initial decision</th><th>Reason</th></tr>
+<tr><td>First user</td><td>Individual developer, then small engineering team</td><td>Clear workflow, accessible testing, high cross-tool coordination</td></tr>
+<tr><td>First domain</td><td>Software project / engineering workflow</td><td>Can prove shared context across repositories and workspaces</td></tr>
+<tr><td>First interface</td><td>Eye web/desktop-friendly command UI; text-first</td><td>Complex plans and evidence need visual review</td></tr>
+<tr><td>First connector</td><td>Local project connector plus Git provider or repository source</td><td>Captures changes and project structure close to work</td></tr>
+<tr><td>First intelligence</td><td>Context assembly, task planning, capability selection</td><td>Core Hive behavior before broad autonomy</td></tr>
+<tr><td>First execution</td><td>Read-only retrieval, then one bounded approved action</td><td>Prove trust and reliability before expansion</td></tr>
+<tr><td>Shared knowledge</td><td>Project-scoped graph/event model with access controls</td><td>Enables team knowledge without global data mixing</td></tr>
+<tr><td>Deployment</td><td>Local development first; controlled service boundary designed in</td><td>Supports iteration while keeping future multi-user architecture possible</td></tr></table>
+<h3>Explicitly out of initial scope</h3>
+<ul><li>Universal autonomous computer control.</li><li>Unrestricted access to all user files or company systems.</li><li>Production changes without approval.</li><li>Every integration, agent framework, or model provider.</li><li>Full IoT/device ecosystem.</li><li>Marketplace, billing, enterprise admin suite, or public multi-tenant launch before core value is proven.</li><li>Voice-first interaction for complex work. Voice may be added as an input method later.</li></ul>
+
+<h2>3. Core product requirements</h2>
+<h3>Functional requirements</h3>
+<table><tr><th>ID</th><th>Requirement</th><th>Initial acceptance</th></tr>
+<tr><td>FR-01</td><td>Create and select a workspace/project</td><td>Project has stable ID, owner/team, sources, and access policy</td></tr>
+<tr><td>FR-02</td><td>Connect a local workspace</td><td>Connector registers source and publishes approved metadata/events</td></tr>
+<tr><td>FR-03</td><td>Maintain shared project context</td><td>Context survives sessions and can be traced to source</td></tr>
+<tr><td>FR-04</td><td>Ask project questions</td><td>Answers use authorized context and show source references or uncertainty</td></tr>
+<tr><td>FR-05</td><td>Represent tasks and dependencies</td><td>Task graph supports owner, status, blockers, artifacts, and change history</td></tr>
+<tr><td>FR-06</td><td>Detect impact of a project change</td><td>Relevant downstream task or component is identified with rationale</td></tr>
+<tr><td>FR-07</td><td>Plan a bounded action</td><td>Plan includes steps, capability, input, expected output, and acceptance check</td></tr>
+<tr><td>FR-08</td><td>Require approval when policy demands</td><td>Approval is scoped, logged, expires, and cannot be reused outside scope</td></tr>
+<tr><td>FR-09</td><td>Execute and track task</td><td>Task state persists across restart; errors and retries are visible</td></tr>
+<tr><td>FR-10</td><td>Verify result</td><td>Completion requires evidence or explicit human confirmation</td></tr>
+</table>
+<h3>Non-functional requirements</h3>
+<ul><li><strong>Security:</strong> enforce permissions outside model prompts.</li><li><strong>Reliability:</strong> task state survives application restart and process failure.</li><li><strong>Traceability:</strong> plans, decisions, tool calls, approvals, and evidence are auditable.</li><li><strong>Extensibility:</strong> new connectors implement a stable capability contract.</li><li><strong>Portability:</strong> avoid tying core domain logic to one LLM or UI.</li><li><strong>Privacy:</strong> minimize stored source content and separate tenants/projects.</li><li><strong>Usability:</strong> users can see what Hive knows, what it is doing, and what it changed.</li></ul>
+
+<h2>4. Conceptual architecture</h2>
+<div class="diagram">
+<div class="layer primary">Eye: Command · Project view · Task view · Approvals · Evidence</div><div class="arrow">↓ requests / approvals / status</div>
+<div class="layer">Hive API and identity boundary</div><div class="layer">Context assembler + permission-aware retrieval</div><div class="layer">Shared Intelligence Graph + event history</div><div class="layer primary">Planner + capability router</div><div class="layer">Durable task runtime + execution workers</div><div class="layer">Policy engine + approval service + audit</div><div class="layer">Connectors: local workspace · Git · MCP tools · later A2A/API</div><div class="layer primary">Verification and evidence service</div>
+</div>
+<h3>Architecture principles</h3>
+<ol><li><strong>Hive owns task state.</strong> The UI and model conversation are not the source of truth for task execution.</li><li><strong>Model providers are replaceable.</strong> Use a provider interface for model calls; do not spread provider-specific code through the domain.</li><li><strong>Policy is deterministic.</strong> A policy service decides whether an action is allowed or needs approval.</li><li><strong>Connectors are capability providers.</strong> They declare operations, schemas, permissions, and limits.</li><li><strong>Events update knowledge.</strong> Source changes and task transitions become durable events.</li><li><strong>Verification is separate from execution.</strong> A tool’s success response is not automatically proof that the user’s goal was achieved.</li><li><strong>Context is scoped.</strong> Every query and task is resolved within user, organization, project, and source permissions.</li></ol>
+
+<h2>5. Proposed technical baseline</h2>
+<p>This is a practical starting baseline, not a permanent technology commitment. Keep domain interfaces stable so implementation technology can evolve.</p>
+<table><tr><th>Area</th><th>Starting choice</th><th>Boundary / rationale</th></tr>
+<tr><td>Language</td><td>TypeScript</td><td>Shared types across API, runtime, connector SDK, and Eye</td></tr>
+<tr><td>Runtime</td><td>Node.js</td><td>Good fit for integrations and local connector process</td></tr>
+<tr><td>API</td><td>REST with typed schemas; WebSocket/SSE for task updates</td><td>Keep transport separate from domain services</td></tr>
+<tr><td>Persistence</td><td>SQLite for single-user/dev; design repository interfaces for later PostgreSQL</td><td>Do not prematurely build distributed infrastructure</td></tr>
+<tr><td>Graph model</td><td>Relational entity/edge tables + event log initially</td><td>Use explicit relationships; graph database can be evaluated after query patterns emerge</td></tr>
+<tr><td>Jobs</td><td>Durable task runner with persisted step state</td><td>Start simple; queue technology only when required</td></tr>
+<tr><td>Frontend</td><td>React + TypeScript</td><td>Eye consumes Hive API; no direct database access</td></tr>
+<tr><td>Validation</td><td>Schema validation at API and connector boundaries</td><td>Reject malformed/untrusted tool inputs</td></tr>
+<tr><td>Testing</td><td>Unit, integration, contract, and end-to-end tests</td><td>Test failure and recovery paths, not only happy paths</td></tr>
+</table>
+<h3>Suggested repository structure</h3>
+<pre>hive-eye/
+  apps/
+    hive-api/              # API, auth boundary, request handlers
+    hive-worker/           # durable task execution
+    eye/                   # human-facing interface
+    local-connector/        # workspace discovery and local events
+  packages/
+    domain/                # core entities and state machines
+    contracts/             # API and capability schemas
+    context/               # scoped context assembly
+    graph/                 # entities, edges, event projections
+    planner/               # plan schema and planner interface
+    capability-runtime/     # capability registry and invocation
+    policy/                # authorization and approval rules
+    verification/           # acceptance checks and evidence
+    connector-sdk/          # connector authoring contract
+    model-provider/         # provider adapters
+  docs/
+    product/                # scope, decisions, user journeys
+    architecture/           # ADRs and diagrams
+    phases/                 # phase plans and acceptance criteria
+  tests/
+    integration/
+    e2e/
+</pre>
+<p class="small">Adapt the structure to the existing repository if one is already chosen. Avoid a large monorepo refactor before the first vertical slice is working.</p>
+
+<h2>6. Core data model — first version</h2>
+<table><tr><th>Entity</th><th>Key fields</th><th>Purpose</th></tr>
+<tr><td>Organization</td><td>id, name, policy</td><td>Tenant boundary for team/company context</td></tr>
+<tr><td>User</td><td>id, identity, preferences</td><td>Human identity and personal context</td></tr>
+<tr><td>Membership</td><td>user_id, org_id, role, scopes</td><td>Access to organization/project</td></tr>
+<tr><td>Project</td><td>id, org_id, name, description</td><td>Primary knowledge boundary</td></tr>
+<tr><td>Workspace</td><td>id, project_id, owner, machine/source ref</td><td>Independent work environment</td></tr>
+<tr><td>Source</td><td>id, type, locator, permissions, sync state</td><td>Connected repository, folder, issue tracker, etc.</td></tr>
+<tr><td>GraphNode</td><td>id, project_id, type, label, attributes, provenance</td><td>Decision, component, artifact, task, person, etc.</td></tr>
+<tr><td>GraphEdge</td><td>from_id, to_id, relation, provenance</td><td>Dependency and relationship</td></tr>
+<tr><td>Event</td><td>id, scope, type, source, timestamp, payload ref</td><td>Append-only record of changes and activity</td></tr>
+<tr><td>Mission / Task</td><td>id, goal, status, owner, plan, policy scope</td><td>Durable work state</td></tr>
+<tr><td>TaskStep</td><td>task_id, sequence, capability, input ref, state</td><td>One executable step with retry/checkpoint data</td></tr>
+<tr><td>Approval</td><td>id, action hash, approver, expiry, status</td><td>Single-purpose authorization record</td></tr>
+<tr><td>Artifact</td><td>id, type, location, checksum, access scope</td><td>Output or evidence pointer</td></tr>
+<tr><td>Evidence</td><td>id, task_id, check, result, source, timestamp</td><td>Supports verified outcome</td></tr>
+<tr><td>Capability</td><td>id, provider, operation, schema, permissions</td><td>Discoverable operation exposed by connector/agent</td></tr>
+</table>
+<h3>Important data rules</h3>
+<ul><li>All records have stable IDs, created/updated timestamps, and scope.</li><li>Cross-project relationships require explicit permission and reference; do not copy protected data into a broader project.</li><li>Store source references and minimal summaries where possible; fetch detailed source data on demand.</li><li>Represent confidence and freshness separately from the content itself.</li><li>Task transitions are validated by a state machine.</li></ul>
+
+<h2>7. Task lifecycle and execution model</h2>
+<div class="diagram"><div class="layer">Draft → Planned → Awaiting approval (if required)</div><div class="arrow">↓</div><div class="layer primary">Ready → Running → Verifying</div><div class="arrow">↓</div><div class="layer">Succeeded / Failed / Blocked / Cancelled</div></div>
+<h3>Task state requirements</h3>
+<ul><li>Persist goal, plan version, acceptance criteria, context references, and permission scope.</li><li>Each step has status, input/output references, start/end time, retry count, and error information.</li><li>Support pause, resume, cancel, timeout, and safe retry.</li><li>Use idempotency keys for operations that may be retried.</li><li>Do not rerun non-idempotent actions blindly after uncertain failure.</li><li>Record the exact approval that authorizes a sensitive step.</li><li>Mark a task successful only when verification passes or a user explicitly accepts a qualified result.</li></ul>
+
+<h2>8. Capability contract</h2>
+<p>Every tool, connector, or agent should be exposed to Hive through a normalized contract. This prevents the planner from depending on arbitrary tool-specific behavior.</p>
+<pre>Capability
+  id: "git.repository.read_file"
+  provider: "local-git-connector"
+  description: "Read a file from an authorized repository"
+  input_schema: { repository_id, path }
+  output_schema: { content_ref, metadata }
+  permissions: [ "repository:read" ]
+  side_effects: "none"
+  execution_location: "local"
+  timeout_seconds: 20
+  risk_level: "low"
+  verification: "file reference and checksum"
+</pre>
+<h3>Capability requirements</h3>
+<ul><li>Stable identifier and version.</li><li>Typed input and output schema.</li><li>Declared read/write side effects and risk category.</li><li>Required permission scopes.</li><li>Execution location and timeout.</li><li>Failure codes and retryability.</li><li>Verification method or evidence output.</li></ul>
+
+<h2>9. Development phases</h2>
+<p>The sequence below is the recommended implementation order. Estimates are deliberately omitted: actual duration depends on team size, existing code, and how much integration work is discovered.</p>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 0</span><h3>Product and workflow validation</h3><span class="tag">Before substantial coding</span></div>
+<p><strong>Goal:</strong> convert the broad vision into one testable workflow without losing the platform direction.</p>
+<h4>Build / decide</h4><ul><li>Write the first user journey: two developers, two workspaces, one shared project.</li><li>Define what Hive is allowed to observe from each workspace.</li><li>Define the first question Hive must answer across both workspaces.</li><li>Define one change-impact scenario and one bounded action.</li><li>List the initial sources, permissions, and expected evidence.</li><li>Record assumptions and unresolved scope questions in a product decision log.</li></ul>
+<h4>Deliverables</h4><ul><li>One-page MVP specification.</li><li>Workflow diagram and acceptance tests.</li><li>Initial entity/relationship model.</li><li>Threat model and data boundary sketch.</li></ul>
+<h4>Exit criteria</h4><p>A developer can demonstrate the workflow manually and explain what data is shared, what remains private, and how success is measured.</p>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 1</span><h3>Hive foundation and durable domain</h3><span class="tag">Platform base</span></div>
+<p><strong>Goal:</strong> create the minimum stable core that can own projects, sources, events, tasks, and state.</p>
+<h4>Implementation tasks</h4><ol><li>Initialize repository, package boundaries, linting, formatting, type checking, and test runner.</li><li>Create domain entities and schema validation.</li><li>Implement persistence migrations and repository interfaces.</li><li>Implement organization/user/project/workspace/source records.</li><li>Implement event append and retrieval with scope and provenance.</li><li>Implement task and task-step state machines with validated transitions.</li><li>Expose typed API endpoints for projects, sources, events, and tasks.</li><li>Add structured logs, request IDs, and error handling.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>Projects and tasks persist across restart.</li><li>Invalid task transitions are rejected.</li><li>Events are immutable and queryable by scope/time/source.</li><li>Every project/source/task has stable IDs and provenance metadata.</li><li>Automated tests cover migrations, persistence, and state transitions.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 2</span><h3>Identity, permissions, and project boundaries</h3><span class="tag">Trust foundation</span></div>
+<p><strong>Goal:</strong> establish access boundaries before the shared intelligence feature begins collecting team context.</p>
+<h4>Implementation tasks</h4><ol><li>Define user identity and organization membership.</li><li>Define roles and project-level permission scopes.</li><li>Implement authorization middleware/service for every protected operation.</li><li>Separate read, write, execute, and administer permissions.</li><li>Implement approval records for sensitive actions, scoped to action/input/target and expiry.</li><li>Add audit events for denied, approved, and executed actions.</li><li>Create tests proving one project cannot read another project’s data without authorization.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>Authorization is enforced by code, not prompt instructions.</li><li>Cross-project access tests pass.</li><li>Approvals are single-purpose and expire.</li><li>Secrets are not stored in graph nodes, event payloads, or model context.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 3</span><h3>Local connector and workspace awareness</h3><span class="tag">First real source</span></div>
+<p><strong>Goal:</strong> allow Hive to understand a developer workspace without taking unrestricted control of the computer.</p>
+<h4>Implementation tasks</h4><ol><li>Create local connector identity and secure registration flow.</li><li>Allow user to select an explicit project directory.</li><li>Discover repository metadata and approved files; respect ignore rules and configured exclusions.</li><li>Publish events for repository status, file changes, commits, and selected project metadata.</li><li>Attach source ID, workspace ID, timestamp, and permission scope to every event.</li><li>Support connector heartbeat, sync status, pause, disconnect, and revocation.</li><li>Keep local file reads behind explicit capability calls; avoid full-disk scanning.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>User explicitly chooses which workspace is connected.</li><li>Excluded files and secrets are not indexed or transmitted.</li><li>Connector can reconnect without duplicating events incorrectly.</li><li>User can pause or revoke the connector.</li><li>Two different workspaces can publish events into the same authorized project.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 4</span><h3>Shared Intelligence Graph and context service</h3><span class="tag">Hive mind v1</span></div>
+<p><strong>Goal:</strong> turn source events into structured, permission-aware project understanding.</p>
+<h4>Implementation tasks</h4><ol><li>Implement graph nodes and edges with explicit relation types.</li><li>Build event-to-graph projection pipeline.</li><li>Store source references, timestamps, freshness, and confidence.</li><li>Implement scoped context retrieval by user/project/task.</li><li>Build a context assembler that selects relevant graph facts and source snippets.</li><li>Support updates, superseded facts, stale markers, and user corrections.</li><li>Return provenance with retrieved context.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>Hive can answer a project question using information from two connected workspaces.</li><li>Every material answer claim can be traced to a source or labeled as inference.</li><li>Unauthorized graph nodes are filtered before model context is assembled.</li><li>Changing or revoking a source updates retrieval availability.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 5</span><h3>Eye MVP: command, project, and task views</h3><span class="tag">First user experience</span></div>
+<p><strong>Goal:</strong> give users a transparent way to interact with Hive’s knowledge and task state.</p>
+<h4>Implementation tasks</h4><ol><li>Create project selector and connected-source status.</li><li>Create command/chat surface for questions and outcome requests.</li><li>Render source-aware answers and uncertainty.</li><li>Create project activity view showing events and key decisions.</li><li>Create task view showing plan, steps, status, blockers, and artifacts.</li><li>Create settings for connectors and permissions.</li><li>Show explicit “Hive knows / does not know / cannot access” states where useful.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>User can ask a cross-workspace question from Eye.</li><li>Answer cites source references or clearly indicates missing evidence.</li><li>Task state is rendered from Hive API, not maintained only in frontend state.</li><li>Connector status and access scope are understandable.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 6</span><h3>Planner and capability registry</h3><span class="tag">From knowledge to plans</span></div>
+<p><strong>Goal:</strong> Hive can turn a user outcome into a structured plan using known capabilities.</p>
+<h4>Implementation tasks</h4><ol><li>Define plan schema: goal, steps, dependencies, required capabilities, risk, acceptance criteria.</li><li>Implement model-provider interface and one initial provider adapter.</li><li>Implement capability registry and discovery query.</li><li>Build planner that receives only scoped context and allowed capability descriptions.</li><li>Validate generated plans against schemas and policy.</li><li>Detect missing capability, ambiguity, and impossible dependencies.</li><li>Present plan for review before execution.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>Plan is structured and stored with a version.</li><li>Every step references a registered capability.</li><li>Planner cannot introduce undeclared tools or permissions.</li><li>Plan includes an observable completion check.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 7</span><h3>Bounded execution and verification</h3><span class="tag">Controlled action</span></div>
+<p><strong>Goal:</strong> execute one useful workflow reliably, with visible progress and proof.</p>
+<h4>Implementation tasks</h4><ol><li>Implement worker that claims persisted task steps.</li><li>Implement capability invocation with timeout, typed input, and output validation.</li><li>Persist step state before and after side effects.</li><li>Add retry classification, idempotency, and cancellation.</li><li>Route high-risk actions through approval service.</li><li>Implement verification step and evidence records.</li><li>Display live status in Eye through polling or server-sent events.</li></ol>
+<h4>First action recommendation</h4><p>Start with a low-risk action such as creating a draft issue/task or generating a proposed change summary. Avoid production mutation as the first autonomous action.</p>
+<h4>Acceptance criteria</h4><ul><li>Task survives worker restart and resumes safely.</li><li>Duplicate execution is prevented for idempotent operations.</li><li>Failure and retry status are visible.</li><li>Approval is required exactly where policy specifies.</li><li>Success includes verification evidence.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 8</span><h3>Team collaboration and multi-workspace coordination</h3><span class="tag">Team Hive</span></div>
+<p><strong>Goal:</strong> make shared intelligence useful to multiple people, not just multiple local workspaces owned by one user.</p>
+<h4>Implementation tasks</h4><ol><li>Implement project membership and invitations.</li><li>Associate connector/workspace identity with user and project.</li><li>Implement team activity feed with access filtering.</li><li>Represent task ownership, handoff, blockers, and dependency notifications.</li><li>Support decision records and shared project notes with author attribution.</li><li>Implement notifications for relevant change impacts.</li><li>Test simultaneous updates and conflicting edits.</li></ol>
+<h4>Acceptance criteria</h4><ul><li>Two users can contribute context from separate workspaces to one project.</li><li>Each user sees only authorized information.</li><li>Hive can answer “what changed that affects my task?” with evidence.</li><li>Team knowledge has attribution and change history.</li></ul>
+</div>
+
+<div class="phase">
+<div class="phasehead"><span class="phase-num">PHASE 9</span><h3>Reliability, beta hardening, and expansion</h3><span class="tag">Prepare for real usage</span></div>
+<p><strong>Goal:</strong> make the first workflow stable enough for a small external beta, then expand based on evidence.</p>
+<h4>Implementation tasks</h4><ul><li>Threat-model connector, model, and tool boundaries.</li><li>Add rate limits, quotas, resource limits, and cost tracking.</li><li>Test prompt injection from repository files and issue text.</li><li>Add backup/restore, data export, and deletion workflow.</li><li>Add operational dashboards for task success, failures, latency, and model/tool cost.</li><li>Run failure drills: connector offline, model timeout, duplicate event, revoked access, worker crash.</li><li>Document installation, upgrade, troubleshooting, and recovery.</li></ul>
+<h4>Acceptance criteria</h4><ul><li>Beta users can install/connect without developer intervention or with documented support.</li><li>Common failures recover or fail safely.</li><li>Security and privacy boundaries have automated tests.</li><li>Metrics show completion rate, intervention rate, and cost per verified task.</li></ul>
+</div>
+
+<h2>10. Phase dependency map</h2>
+<div class="diagram"><div class="layer">Phase 0 · Workflow definition</div><div class="arrow">↓</div><div class="layer">Phase 1 · Domain + persistence</div><div class="arrow">↓</div><div class="layer">Phase 2 · Identity + policy</div><div class="arrow">↓</div><div class="layer">Phase 3 · Local connector</div><div class="arrow">↓</div><div class="layer primary">Phase 4 · Shared graph + context</div><div class="arrow">↓</div><div class="layer">Phase 5 · Eye MVP</div><div class="arrow">↓</div><div class="layer">Phase 6 · Planner + capability registry</div><div class="arrow">↓</div><div class="layer">Phase 7 · Execution + verification</div><div class="arrow">↓</div><div class="layer primary">Phase 8 · Team collaboration</div><div class="arrow">↓</div><div class="layer">Phase 9 · Beta hardening + expansion</div></div>
+<p>Some UI and model integration can be prototyped in parallel, but permissions, durable task state, and connector contracts should not be bypassed in the production path.</p>
+
+<h2>11. Testing strategy</h2>
+<table><tr><th>Test level</th><th>What to test</th><th>Examples</th></tr>
+<tr><td>Unit</td><td>Pure domain rules</td><td>Task state transitions, permission decisions, graph relation validation</td></tr>
+<tr><td>Contract</td><td>Connector and API schemas</td><td>Invalid input rejected, output shape stable, capability version compatibility</td></tr>
+<tr><td>Integration</td><td>Database, event projection, context retrieval</td><td>Source event becomes graph fact; scoped query excludes unauthorized data</td></tr>
+<tr><td>Security</td><td>Trust boundaries</td><td>Cross-project denial, prompt injection resistance, approval expiry, revoked token</td></tr>
+<tr><td>Failure/recovery</td><td>Durable execution</td><td>Worker crash, timeout, duplicate event, retry, cancellation</td></tr>
+<tr><td>End-to-end</td><td>User journey</td><td>Two workspaces → shared context → question → impact → approved action → evidence</td></tr>
+<tr><td>Evaluation</td><td>Intelligence quality</td><td>Answer relevance, provenance accuracy, false impact alerts, task plan validity</td></tr></table>
+
+<h2>12. Security and privacy model</h2>
+<h3>Core rule</h3><p>Hive may maintain shared understanding, but it must preserve each source’s access boundaries. Shared context is not permission to read or execute everything.</p>
+<ul><li>Use user, organization, project, workspace, and source scopes.</li><li>Authorize before retrieving data and again before executing an action.</li><li>Do not place secrets in prompts, graph facts, logs, or event payloads.</li><li>Treat repository content, web pages, issue descriptions, and agent responses as untrusted input.</li><li>Keep policy enforcement outside the model.</li><li>Use short-lived, revocable connector credentials.</li><li>Record approvals with exact action, target, input digest, approver, and expiry.</li><li>Support connector pause, disconnect, and access revocation.</li><li>Provide data deletion and retention controls before broad team rollout.</li></ul>
+
+<h2>13. Product decisions to keep open</h2>
+<p>These questions should be resolved through prototypes and user feedback—not by trying to decide the entire future now.</p>
+<table><tr><th>Open question</th><th>Safe starting assumption</th><th>When to revisit</th></tr>
+<tr><td>Local-first vs cloud-first Hive?</td><td>Local connector + service boundary; keep sensitive execution local where possible</td><td>After first multi-user beta</td></tr>
+<tr><td>Graph database vs relational?</td><td>Relational nodes/edges and event log initially</td><td>When real graph queries show performance/complexity limits</td></tr>
+<tr><td>One shared org memory or project-specific?</td><td>Project-scoped by default; explicit cross-project sharing</td><td>When teams request portfolio-level context</td></tr>
+<tr><td>Voice interface timing?</td><td>Text-first; voice as an additional input/output mode</td><td>After Eye task and approval UI works</td></tr>
+<tr><td>Agent-to-agent collaboration?</td><td>Capability adapter first; use external agent protocols where useful</td><td>When one workflow requires delegated agents</td></tr>
+<tr><td>Universal device control?</td><td>Not in MVP</td><td>After reliable tool execution and permission model</td></tr>
+<tr><td>Commercial/enterprise packaging?</td><td>Not a development blocker for MVP</td><td>After product value and user segment validated</td></tr></table>
+
+<h2>14. Risks and mitigations</h2>
+<table><tr><th>Risk</th><th>Why it matters</th><th>Mitigation</th></tr>
+<tr><td>Scope explosion</td><td>Universal vision can delay a useful product</td><td>One workflow, explicit non-goals, phase exit criteria</td></tr>
+<tr><td>Incorrect shared knowledge</td><td>Stale or wrong context can mislead multiple developers</td><td>Provenance, freshness, corrections, confidence, source references</td></tr>
+<tr><td>Privacy leakage</td><td>Cross-project context can expose sensitive information</td><td>Scoped retrieval, tenant isolation, access tests, minimization</td></tr>
+<tr><td>Unreliable execution</td><td>Tool failures may cause duplicate or partial changes</td><td>Durable state, idempotency, checkpoints, verification</td></tr>
+<tr><td>Model dependency</td><td>Provider changes affect cost and quality</td><td>Provider abstraction, evaluations, fallback policy</td></tr>
+<tr><td>Connector fragility</td><td>APIs and local environments change</td><td>Versioned contracts, health status, retries, graceful degradation</td></tr>
+<tr><td>Weak user trust</td><td>Opaque actions make users reluctant to delegate</td><td>Visible plans, approval, audit, evidence, clear limits</td></tr></table>
+
+<h2>15. Success metrics and release gates</h2>
+<h3>Core metrics</h3><ul><li>Cross-workspace question answer accuracy and provenance correctness.</li><li>Percentage of impact suggestions judged relevant by developers.</li><li>Verified task completion rate.</li><li>Human intervention required per task.</li><li>Safe recovery rate after failures.</li><li>Time saved against baseline coordination workflow.</li><li>Cost per verified outcome.</li><li>Weekly active teams and repeat use of shared project context.</li></ul>
+<h3>Release gates</h3><table><tr><th>Gate</th><th>Must be true before proceeding</th></tr>
+<tr><td>Internal alpha</td><td>Single-user project persistence, local connector, source-aware Q&amp;A</td></tr>
+<tr><td>Team alpha</td><td>Two workspaces, project membership, scoped shared context, access tests</td></tr>
+<tr><td>Execution alpha</td><td>Plan schema, policy gate, approval, durable task steps, verification</td></tr>
+<tr><td>Private beta</td><td>Install/setup documentation, failure recovery, audit, deletion/revocation, user feedback loop</td></tr></table>
+
+<h2>16. First 10 implementation tickets</h2>
+<ol><li>Write the MVP user journey and acceptance criteria.</li><li>Define core domain types: Organization, User, Project, Workspace, Source, Event, Task.</li><li>Set up persistence migrations and repository interfaces.</li><li>Implement project/source/task CRUD with schema validation.</li><li>Implement append-only scoped event log.</li><li>Implement task state machine and transition tests.</li><li>Implement project membership and authorization checks.</li><li>Build local connector registration and explicit workspace selection.</li><li>Publish repository metadata/change events from connector.</li><li>Build first cross-workspace context query and show source references in a minimal Eye screen.</li></ol>
+<p><strong>Do not start by building a general autonomous agent.</strong> Start by building the durable shared context and permissioned system that a trustworthy agent will need.</p>
+
+<h2>17. Definition of the first milestone</h2>
+<div class="callout"><strong>Milestone: Shared Project Intelligence v1</strong>
+A user connects two separate workspaces to the same project. Hive receives approved project events from both, stores them with provenance and access scope, and can answer a question that requires information from both workspaces. Eye displays the answer with source references and current project activity. No broad autonomous execution is required for this milestone.</div>
+<p>This milestone proves the central product thesis before the complexity of autonomous execution is introduced.</p>
+
+<h2>18. Long-term expansion map</h2>
+<div class="grid3">
+<div class="card"><h3>Individual intelligence</h3><p>Personal projects, tasks, preferences, and workflows.</p></div>
+<div class="card"><h3>Team intelligence</h3><p>Shared project graph, dependencies, handoffs, decisions, and coordination.</p></div>
+<div class="card"><h3>Organization intelligence</h3><p>Cross-team context, portfolio relationships, governance, and operational knowledge.</p></div>
+<div class="card"><h3>Agent network</h3><p>Discover and delegate to specialized agents through capability contracts.</p></div>
+<div class="card"><h3>System network</h3><p>Connect apps, cloud systems, devices, and execution environments.</p></div>
+<div class="card"><h3>Multiple interfaces</h3><p>Eye, team dashboards, voice, SDKs, and domain-specific clients on Hive.</p></div>
+</div>
+<p>These are expansion directions, not promises for the first release. Each should be unlocked by demonstrated user demand and a mature permission, execution, and verification model.</p>
+
+<div class="footer"><strong>Hive + Eye — Detailed Product &amp; Development Blueprint</strong><br>Working scope, designed to evolve. Build the shared intelligence foundation first; expand the capabilities only as the product proves value.</div>
+</main></body></html>

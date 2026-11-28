@@ -1,0 +1,4 @@
+# Temporal development dynamic config
+system.forceSearchAttributesCacheRefreshOnRead:
+  - value: true
+    constraints: {}

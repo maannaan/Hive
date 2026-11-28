@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+:root {
+  --hive-ink: #14201b;
+  --hive-forest: #1f4d3a;
+  --hive-moss: #3f6f55;
+  --hive-honey: #d4a017;
+  --hive-paper: #f3efe4;
+  --hive-mist: #d9e4dc;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--hive-ink);
+  background:
+    radial-gradient(circle at top left, rgba(212, 160, 23, 0.18), transparent 40%),
+    radial-gradient(circle at bottom right, rgba(31, 77, 58, 0.16), transparent 45%),
+    linear-gradient(160deg, #f7f3ea 0%, #e7eee8 55%, #f3efe4 100%);
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
