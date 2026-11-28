@@ -67,6 +67,9 @@ export const WorkspaceSchema = z.object({
   status: WorkspaceStatusSchema,
   permissions: WorkspacePermissionsSchema,
   lastSeenAt: z.string().datetime().nullable(),
+  localRootName: z.string().nullable().optional(),
+  lastSyncAt: z.string().datetime().nullable().optional(),
+  connectorVersion: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

@@ -295,6 +295,9 @@ export async function revokeWorkspace(db: Database, userId: string, workspaceId:
       ),
     );
 
+  const { markWorkspaceContextRevoked } = await import('./context.js');
+  await markWorkspaceContextRevoked(db, workspaceId);
+
   await writeAuditEvent(db, {
     action: 'workspace.revoked',
     resourceType: 'workspace',

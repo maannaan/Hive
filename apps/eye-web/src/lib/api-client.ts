@@ -1,12 +1,15 @@
 import {
   AuthTokenResponseSchema,
+  ContextActionResponseSchema,
   CreateOrganizationResponseSchema,
   CreateProjectResponseSchema,
   GetWorkspaceResponseSchema,
+  ListContextItemsResponseSchema,
   ListOrganizationsResponseSchema,
   ListProjectsResponseSchema,
   ListWorkspacesResponseSchema,
   RegisterWorkspaceResponseSchema,
+  SyncStatusResponseSchema,
   UpdateWorkspacePermissionsResponseSchema,
   WorkspaceActionResponseSchema,
   WorkspacePermissionsSchema,
@@ -143,6 +146,34 @@ export async function disableWorkspace(workspaceId: string) {
   return WorkspaceActionResponseSchema.parse(
     await apiFetch(`/api/v1/workspaces/${workspaceId}/disable`, {
       method: 'POST',
+    }),
+  );
+}
+
+export async function getWorkspaceSyncStatus(workspaceId: string) {
+  return SyncStatusResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/sync-status`),
+  );
+}
+
+export async function listWorkspaceContext(workspaceId: string) {
+  return ListContextItemsResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/context`),
+  );
+}
+
+export async function deleteContextItem(itemId: string) {
+  return ContextActionResponseSchema.parse(
+    await apiFetch(`/api/v1/context/${itemId}`, {
+      method: 'DELETE',
+    }),
+  );
+}
+
+export async function clearWorkspaceContext(workspaceId: string) {
+  return ContextActionResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/context`, {
+      method: 'DELETE',
     }),
   );
 }

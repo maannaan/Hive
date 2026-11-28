@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadApiConfig, loadEyeConfig } from './env.js';
+import { loadApiConfig, loadConnectorConfig, loadEyeConfig } from './env.js';
 
 describe('config', () => {
   it('loads api config with defaults', () => {
@@ -15,6 +15,14 @@ describe('config', () => {
       NEXT_PUBLIC_HIVE_API_URL: 'http://localhost:3010',
     });
     expect(config.NEXT_PUBLIC_HIVE_API_URL).toBe('http://localhost:3010');
+    expect('DATABASE_URL' in config).toBe(false);
+  });
+
+  it('loads connector config without database url', () => {
+    const config = loadConnectorConfig({
+      HIVE_API_URL: 'http://localhost:3010',
+    });
+    expect(config.HIVE_API_URL).toBe('http://localhost:3010');
     expect('DATABASE_URL' in config).toBe(false);
   });
 });

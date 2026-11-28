@@ -128,6 +128,34 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
+  apps/hive-connector:
+    dependencies:
+      '@hive/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@hive/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@hive/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@hive/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      zod:
+        specifier: ^4.1.12
+        version: 4.6.7
+    devDependencies:
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
   apps/hive-worker:
     dependencies:
       '@hive/config':

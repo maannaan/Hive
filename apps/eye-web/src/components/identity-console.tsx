@@ -3,11 +3,15 @@
 import { useEffect, useState, useTransition } from 'react';
 import type { WorkspacePermissions } from '@hive/contracts';
 import {
+  clearWorkspaceContext,
   createOrganization,
   createProject,
+  deleteContextItem,
   disableWorkspace,
+  getWorkspaceSyncStatus,
   listOrganizations,
   listProjects,
+  listWorkspaceContext,
   listWorkspaces,
   loginAccount,
   registerAccount,
@@ -41,6 +45,28 @@ type Workspace = {
   status: string;
   permissions: WorkspacePermissions;
   lastSeenAt: string | null;
+  localRootName?: string | null | undefined;
+  lastSyncAt?: string | null | undefined;
+  connectorVersion?: string | null | undefined;
+};
+
+type ContextItem = {
+  id: string;
+  itemType: string;
+  relativePath: string | null;
+  contentHash: string;
+  status: string;
+  capturedAt: string;
+};
+
+type SyncStatus = {
+  workspaceId: string;
+  workspaceStatus: string;
+  localRootName: string | null;
+  connectorVersion: string | null;
+  lastSyncAt: string | null;
+  activeItemCount: number;
+  lastSyncRunStatus: string | null;
 };
 
 export function IdentityConsole() {
@@ -61,7 +87,18 @@ export function IdentityConsole() {
   const [workspaceName, setWorkspaceName] = useState('');
   const [enrollmentCode, setEnrollmentCode] = useState<string | null>(null);
   const [enrollmentExpiresAt, setEnrollmentExpiresAt] = useState<string | null>(null);
+  const [contextByWorkspace, setContextByWorkspace] = useState<Record<string, ContextItem[]>>({});
+  const [syncByWorkspace, setSyncByWorkspace] = useState<Record<string, SyncStatus>>({});
   const [pending, startTransition] = useTransition();
+
+  async function refreshContext(workspaceId: string) {
+    const [status, context] = await Promise.all([
+      getWorkspaceSyncStatus(workspaceId),
+      listWorkspaceContext(workspaceId),
+    ]);
+    setSyncByWorkspace((current) => ({ ...current, [workspaceId]: status }));
+    setContextByWorkspace((current) => ({ ...current, [workspaceId]: context.items }));
+  }
 
   useEffect(() => {
     const token = getStoredToken();
@@ -494,6 +531,108 @@ export function IdentityConsole() {
                       {key}
                     </label>
                   ))}
+                </div>
+
+                <div className="mt-4 space-y-2 border-t border-[color:rgba(20,32,27,0.08)] pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h5 className="text-sm font-medium text-[color:var(--hive-forest)]">
+                      Captured context
+                    </h5>
+                    <button
+                      type="button"
+                      className="rounded border px-2 py-1 text-xs"
+                      onClick={() => {
+                        startTransition(() => {
+                          void (async () => {
+                            try {
+                              await refreshContext(workspace.id);
+                              setNotice('Context refreshed.');
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Context load failed');
+                            }
+                          })();
+                        });
+                      }}
+                    >
+                      Refresh context
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded border px-2 py-1 text-xs"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Clear all active context for "${workspace.name}"? Credentials stay valid.`,
+                          )
+                        ) {
+                          return;
+                        }
+                        startTransition(() => {
+                          void (async () => {
+                            try {
+                              await clearWorkspaceContext(workspace.id);
+                              await refreshContext(workspace.id);
+                              setNotice('Workspace context cleared.');
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Clear failed');
+                            }
+                          })();
+                        });
+                      }}
+                    >
+                      Clear context
+                    </button>
+                  </div>
+                  {syncByWorkspace[workspace.id] ? (
+                    <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                      Active items: {syncByWorkspace[workspace.id]?.activeItemCount} · Root:{' '}
+                      {syncByWorkspace[workspace.id]?.localRootName ?? '—'} · Last sync:{' '}
+                      {syncByWorkspace[workspace.id]?.lastSyncAt
+                        ? new Date(syncByWorkspace[workspace.id]!.lastSyncAt!).toLocaleString()
+                        : 'never'}{' '}
+                      · Run: {syncByWorkspace[workspace.id]?.lastSyncRunStatus ?? '—'}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
+                      Load sync status to inspect connector captures. Credentials are never shown.
+                      Connector disconnect is CLI-only (`hive-connector disconnect`); revoke above
+                      is the admin kill switch.
+                    </p>
+                  )}
+                  <ul className="space-y-1 text-xs">
+                    {(contextByWorkspace[workspace.id] ?? []).map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                      >
+                        <span>
+                          {item.itemType}
+                          {item.relativePath ? ` · ${item.relativePath}` : ''} ·{' '}
+                          {item.contentHash.slice(0, 12)}…
+                        </span>
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => {
+                            startTransition(() => {
+                              void (async () => {
+                                try {
+                                  await deleteContextItem(item.id);
+                                  await refreshContext(workspace.id);
+                                } catch (err) {
+                                  setError(
+                                    err instanceof Error ? err.message : 'Remove item failed',
+                                  );
+                                }
+                              })();
+                            });
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </article>
             ))

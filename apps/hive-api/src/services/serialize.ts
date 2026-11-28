@@ -56,6 +56,9 @@ export function serializeWorkspace(workspace: {
   status: Workspace['status'];
   permissions: WorkspacePermissions;
   lastSeenAt: Date | null;
+  localRootName?: string | null;
+  lastSyncAt?: Date | null;
+  connectorVersion?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }) {
@@ -66,6 +69,9 @@ export function serializeWorkspace(workspace: {
     status: workspace.status,
     permissions: workspace.permissions,
     lastSeenAt: toIso(workspace.lastSeenAt),
+    localRootName: workspace.localRootName ?? null,
+    lastSyncAt: toIso(workspace.lastSyncAt ?? null),
+    connectorVersion: workspace.connectorVersion ?? null,
     createdAt: workspace.createdAt.toISOString(),
     updatedAt: workspace.updatedAt.toISOString(),
   };

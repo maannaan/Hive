@@ -24,6 +24,8 @@ const SENSITIVE_KEYS = [
   'tokenHash',
   'codeHash',
   'credentialHash',
+  'approvalToken',
+  'contentText',
 ] as const;
 
 export function createLogger(options: LoggerOptions): Logger {

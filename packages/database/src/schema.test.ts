@@ -8,8 +8,10 @@ import {
   tasks,
   userApiTokens,
   users,
+  workspaceContextItems,
   workspaceCredentials,
   workspaceEnrollmentCodes,
+  workspaceSyncRuns,
   workspaces,
 } from './schema.js';
 
@@ -24,6 +26,8 @@ describe('database schema', () => {
     expect(workspaceEnrollmentCodes).toBeDefined();
     expect(workspaceCredentials).toBeDefined();
     expect(auditEvents).toBeDefined();
+    expect(workspaceSyncRuns).toBeDefined();
+    expect(workspaceContextItems).toBeDefined();
     expect(tasks).toBeDefined();
     expect(taskEvents).toBeDefined();
   });

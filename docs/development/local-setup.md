@@ -39,6 +39,19 @@ pnpm --filter @hive/eye-web dev
 
 Default API port is **3010** to avoid common local conflicts on 3001.
 
+### Workspace connector (Milestone 2)
+
+```bash
+pnpm --filter @hive/hive-connector build
+pnpm --filter @hive/hive-connector start -- enroll <enrollmentCode>
+pnpm --filter @hive/hive-connector start -- connect --root /path/to/workspace
+pnpm --filter @hive/hive-connector start -- preview
+pnpm --filter @hive/hive-connector start -- sync --approve
+pnpm --filter @hive/hive-connector start -- disconnect
+```
+
+Credentials are stored under `~/.hive/connector/` via the encrypted file CredentialStore fallback (see connector threat model in source). Never print credentials. Enable `allowInboundSync` / `shareContext` / `shareFiles` on the workspace before syncing document bodies.
+
 ## 5. Smoke checks
 
 ```bash

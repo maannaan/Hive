@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -26,6 +27,28 @@ export const workspaceStatusEnum = pgEnum('workspace_status', [
   'active',
   'disabled',
   'revoked',
+]);
+
+export const contextItemTypeEnum = pgEnum('context_item_type', [
+  'workspace_metadata',
+  'file_inventory',
+  'git_status',
+  'document',
+  'config',
+]);
+
+export const contextItemStatusEnum = pgEnum('context_item_status', [
+  'active',
+  'deleted',
+  'revoked',
+]);
+
+export const syncRunStatusEnum = pgEnum('sync_run_status', [
+  'previewed',
+  'approved',
+  'succeeded',
+  'failed',
+  'partial',
 ]);
 
 export type WorkspacePermissions = {
@@ -130,6 +153,9 @@ export const workspaces = pgTable(
         sql`'{"shareContext":false,"shareFiles":false,"shareCommands":false,"allowInboundSync":false}'::jsonb`,
       ),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    localRootName: text('local_root_name'),
+    lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+    connectorVersion: text('connector_version'),
     ...timestamps,
   },
   (table) => [
@@ -202,6 +228,93 @@ export const auditEvents = pgTable(
   ],
 );
 
+export const workspaceSyncRuns = pgTable(
+  'workspace_sync_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    status: syncRunStatusEnum('status').notNull().default('previewed'),
+    manifestHash: text('manifest_hash').notNull(),
+    permissionScope: jsonb('permission_scope').$type<WorkspacePermissions>().notNull(),
+    approvalTokenHash: text('approval_token_hash'),
+    approvalExpiresAt: timestamp('approval_expires_at', { withTimezone: true }),
+    approvalUsedAt: timestamp('approval_used_at', { withTimezone: true }),
+    scanComplete: timestamp('scan_complete_at', { withTimezone: true }),
+    itemCounts: jsonb('item_counts')
+      .$type<Record<string, number>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    previewItems: jsonb('preview_items')
+      .$type<
+        Array<{
+          itemType: string;
+          relativePath: string | null;
+          contentHash: string;
+          mimeOrKind?: string;
+          byteSize?: number;
+          contentText?: string;
+        }>
+      >()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    errorSummary: text('error_summary'),
+    connectorVersion: text('connector_version'),
+    localRootName: text('local_root_name'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('workspace_sync_runs_workspace_id_idx').on(table.workspaceId),
+    index('workspace_sync_runs_status_idx').on(table.status),
+  ],
+);
+
+export const workspaceContextItems = pgTable(
+  'workspace_context_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    itemType: contextItemTypeEnum('item_type').notNull(),
+    relativePath: text('relative_path'),
+    contentHash: text('content_hash').notNull(),
+    mimeOrKind: text('mime_or_kind'),
+    byteSize: integer('byte_size'),
+    contentText: text('content_text'),
+    permissionScope: jsonb('permission_scope').$type<WorkspacePermissions>().notNull(),
+    status: contextItemStatusEnum('status').notNull().default('active'),
+    connectorVersion: text('connector_version'),
+    itemKey: text('item_key').notNull(),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('workspace_context_items_workspace_item_key_uidx').on(
+      table.workspaceId,
+      table.itemKey,
+    ),
+    index('workspace_context_items_project_id_idx').on(table.projectId),
+    index('workspace_context_items_workspace_id_idx').on(table.workspaceId),
+    index('workspace_context_items_content_hash_idx').on(table.contentHash),
+    index('workspace_context_items_status_idx').on(table.status),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -249,9 +362,14 @@ export const schema = {
   workspaceEnrollmentCodes,
   workspaceCredentials,
   auditEvents,
+  workspaceSyncRuns,
+  workspaceContextItems,
   tasks,
   taskEvents,
   taskStatusEnum,
   membershipRoleEnum,
   workspaceStatusEnum,
+  contextItemTypeEnum,
+  contextItemStatusEnum,
+  syncRunStatusEnum,
 };

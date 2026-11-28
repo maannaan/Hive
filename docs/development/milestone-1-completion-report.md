@@ -20,21 +20,21 @@ Built on Milestone 0 (`2145d6fa…`) without changing the product blueprint.
 
 Contracts: `packages/contracts/src/auth.ts`, `identity.ts`
 
-| Method | Path | Auth |
-|--------|------|------|
-| POST | `/api/v1/auth/register` | public |
-| POST | `/api/v1/auth/login` | public |
-| GET | `/api/v1/me` | user bearer |
-| POST/GET | `/api/v1/organizations` | user bearer |
-| POST/GET | `/api/v1/organizations/:organizationId/projects` | user bearer + membership |
-| POST/GET | `/api/v1/projects/:projectId/workspaces` | user bearer + membership |
-| GET | `/api/v1/workspaces/:workspaceId` | user bearer + membership |
-| POST | `/api/v1/workspaces/:workspaceId/enrollment-codes` | user bearer + write role |
-| POST | `/api/v1/workspaces/enroll` | enrollment code |
-| PATCH | `/api/v1/workspaces/:workspaceId/permissions` | user bearer + write role |
-| POST | `/api/v1/workspaces/:workspaceId/disable` | user bearer + write role |
-| POST | `/api/v1/workspaces/:workspaceId/revoke` | user bearer + write role |
-| POST | `/api/v1/workspaces/:workspaceId/heartbeat` | workspace credential |
+| Method   | Path                                               | Auth                     |
+| -------- | -------------------------------------------------- | ------------------------ |
+| POST     | `/api/v1/auth/register`                            | public                   |
+| POST     | `/api/v1/auth/login`                               | public                   |
+| GET      | `/api/v1/me`                                       | user bearer              |
+| POST/GET | `/api/v1/organizations`                            | user bearer              |
+| POST/GET | `/api/v1/organizations/:organizationId/projects`   | user bearer + membership |
+| POST/GET | `/api/v1/projects/:projectId/workspaces`           | user bearer + membership |
+| GET      | `/api/v1/workspaces/:workspaceId`                  | user bearer + membership |
+| POST     | `/api/v1/workspaces/:workspaceId/enrollment-codes` | user bearer + write role |
+| POST     | `/api/v1/workspaces/enroll`                        | enrollment code          |
+| PATCH    | `/api/v1/workspaces/:workspaceId/permissions`      | user bearer + write role |
+| POST     | `/api/v1/workspaces/:workspaceId/disable`          | user bearer + write role |
+| POST     | `/api/v1/workspaces/:workspaceId/revoke`           | user bearer + write role |
+| POST     | `/api/v1/workspaces/:workspaceId/heartbeat`        | workspace credential     |
 
 `UNAUTHORIZED` → 401, `FORBIDDEN` → 403.
 

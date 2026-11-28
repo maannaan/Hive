@@ -2,11 +2,12 @@
 
 ## Apps
 
-| App                | Responsibility                                              |
-| ------------------ | ----------------------------------------------------------- |
-| `apps/hive-api`    | Fastify HTTP API, OpenAPI, readiness, workflow start/status |
-| `apps/hive-worker` | Temporal worker bootstrap and demo workflow registration    |
-| `apps/eye-web`     | Next.js Eye shell; API connectivity only                    |
+| App                   | Responsibility                                              |
+| --------------------- | ----------------------------------------------------------- |
+| `apps/hive-api`       | Fastify HTTP API, OpenAPI, readiness, workflow start/status |
+| `apps/hive-worker`    | Temporal worker bootstrap and demo workflow registration    |
+| `apps/hive-connector` | Read-only local connector for enrolled workspace context    |
+| `apps/eye-web`        | Next.js Eye shell; API connectivity only                    |
 
 ## Packages
 
