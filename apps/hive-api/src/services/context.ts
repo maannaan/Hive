@@ -13,6 +13,7 @@ import {
   computeManifestHash,
   DomainError,
   itemKey,
+  normalizeWorkspacePermissions,
   type ContextItemType,
   type WorkspacePermissions,
 } from '@hive/domain';
@@ -23,6 +24,11 @@ import {
   requireWorkspaceWriteAccess,
 } from './authorization.js';
 import { writeAuditEvent } from './audit.js';
+import {
+  markSharesForItems,
+  markSharesForWorkspace,
+  refreshShareForContextItem,
+} from './project-context.js';
 import { resolveWorkspaceFromCredential } from './workspaces.js';
 
 const APPROVAL_TTL_MS = 1000 * 60 * 15;
@@ -126,12 +132,13 @@ export async function previewContext(
     throw new DomainError('FORBIDDEN', 'Workspace credential does not match requested workspace');
   }
   const { workspace, project } = await loadWorkspaceGraph(db, workspaceId);
-  assertWorkspaceCanSync(workspace.status, workspace.permissions);
+  const previewPermissions = normalizeWorkspacePermissions(workspace.permissions);
+  assertWorkspaceCanSync(workspace.status, previewPermissions);
 
-  const { accepted, rejected } = filterAcceptedItems(input.items, workspace.permissions);
+  const { accepted, rejected } = filterAcceptedItems(input.items, previewPermissions);
   const manifestHash = computeManifestHash({
     workspaceId,
-    permissionScope: workspace.permissions,
+    permissionScope: previewPermissions,
     items: accepted.map((item) => ({
       itemType: item.itemType,
       relativePath: item.relativePath,
@@ -156,7 +163,7 @@ export async function previewContext(
       workspaceId,
       status: 'previewed',
       manifestHash,
-      permissionScope: workspace.permissions,
+      permissionScope: previewPermissions,
       scanComplete: new Date(),
       previewItems,
       itemCounts: { accepted: accepted.length, rejected: rejected.length },
@@ -200,7 +207,8 @@ export async function approveContext(
     throw new DomainError('FORBIDDEN', 'Workspace credential does not match requested workspace');
   }
   const { workspace, project } = await loadWorkspaceGraph(db, workspaceId);
-  assertWorkspaceCanSync(workspace.status, workspace.permissions);
+  const approvePermissions = normalizeWorkspacePermissions(workspace.permissions);
+  assertWorkspaceCanSync(workspace.status, approvePermissions);
 
   const runs = await db
     .select()
@@ -229,7 +237,7 @@ export async function approveContext(
   // Recompute against current permissions + stored preview items.
   const recomputed = computeManifestHash({
     workspaceId,
-    permissionScope: workspace.permissions,
+    permissionScope: approvePermissions,
     items: run.previewItems.map((item) => ({
       itemType: item.itemType as ContextItemType,
       relativePath: item.relativePath,
@@ -252,7 +260,7 @@ export async function approveContext(
       approvalTokenHash: hashOpaqueSecret(approvalToken),
       approvalExpiresAt: expiresAt,
       approvalUsedAt: null,
-      permissionScope: workspace.permissions,
+      permissionScope: approvePermissions,
     })
     .where(eq(workspaceSyncRuns.id, run.id));
 
@@ -294,7 +302,8 @@ export async function syncContext(
     throw new DomainError('FORBIDDEN', 'Workspace credential does not match requested workspace');
   }
   const { workspace, project } = await loadWorkspaceGraph(db, workspaceId);
-  assertWorkspaceCanSync(workspace.status, workspace.permissions);
+  const permissions = normalizeWorkspacePermissions(workspace.permissions);
+  assertWorkspaceCanSync(workspace.status, permissions);
 
   if (input.syncRunId !== input.approvalId) {
     throw new DomainError('VALIDATION_ERROR', 'approvalId must equal syncRunId');
@@ -354,10 +363,10 @@ export async function syncContext(
     await failConsumedRun(new DomainError('VALIDATION_ERROR', 'Deletions require a complete scan'));
   }
 
-  const { accepted } = filterAcceptedItems(input.items, workspace.permissions);
+  const { accepted } = filterAcceptedItems(input.items, permissions);
   const incomingHash = computeManifestHash({
     workspaceId,
-    permissionScope: workspace.permissions,
+    permissionScope: permissions,
     items: accepted.map((item) => ({
       itemType: item.itemType,
       relativePath: item.relativePath,
@@ -407,6 +416,8 @@ export async function syncContext(
   let upserted = 0;
   let deleted = 0;
   const now = new Date();
+  const touchedItemIds: string[] = [];
+  const deletedItemIds: string[] = [];
 
   for (const item of accepted) {
     const key = itemKey(item.itemType, item.relativePath);
@@ -429,30 +440,35 @@ export async function syncContext(
           mimeOrKind: item.mimeOrKind ?? null,
           byteSize: item.byteSize ?? null,
           contentText: item.contentText ?? null,
-          permissionScope: workspace.permissions,
+          permissionScope: permissions,
           status: 'active',
           connectorVersion: input.connectorVersion,
           updatedAt: now,
         })
         .where(eq(workspaceContextItems.id, row.id));
+      touchedItemIds.push(row.id);
     } else {
-      await db.insert(workspaceContextItems).values({
-        organizationId: project.organizationId,
-        projectId: project.id,
-        workspaceId,
-        itemType: item.itemType,
-        relativePath: item.relativePath,
-        contentHash: item.contentHash,
-        mimeOrKind: item.mimeOrKind ?? null,
-        byteSize: item.byteSize ?? null,
-        contentText: item.contentText ?? null,
-        permissionScope: workspace.permissions,
-        status: 'active',
-        connectorVersion: input.connectorVersion,
-        itemKey: key,
-        capturedAt: now,
-        updatedAt: now,
-      });
+      const [created] = await db
+        .insert(workspaceContextItems)
+        .values({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          workspaceId,
+          itemType: item.itemType,
+          relativePath: item.relativePath,
+          contentHash: item.contentHash,
+          mimeOrKind: item.mimeOrKind ?? null,
+          byteSize: item.byteSize ?? null,
+          contentText: item.contentText ?? null,
+          permissionScope: permissions,
+          status: 'active',
+          connectorVersion: input.connectorVersion,
+          itemKey: key,
+          capturedAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (created) touchedItemIds.push(created.id);
     }
     upserted += 1;
   }
@@ -481,6 +497,7 @@ export async function syncContext(
       .update(workspaceContextItems)
       .set({ status: 'deleted', updatedAt: now })
       .where(eq(workspaceContextItems.id, row.id));
+    deletedItemIds.push(row.id);
     deleted += 1;
   }
 
@@ -506,6 +523,19 @@ export async function syncContext(
       updatedAt: now,
     })
     .where(eq(workspaces.id, workspaceId));
+
+  if (deletedItemIds.length > 0) {
+    await markSharesForItems(db, deletedItemIds, 'removed');
+  }
+  if (permissions.shareToProject && touchedItemIds.length > 0) {
+    const refreshed = await db
+      .select()
+      .from(workspaceContextItems)
+      .where(inArray(workspaceContextItems.id, touchedItemIds));
+    for (const item of refreshed) {
+      await refreshShareForContextItem(db, item);
+    }
+  }
 
   await writeAuditEvent(db, {
     action: 'context.captured',
@@ -537,17 +567,26 @@ export async function syncContext(
 }
 
 export async function listProjectContext(db: Database, userId: string, projectId: string) {
+  // M3: project membership alone must not expose all workspace-local content.
+  // Prefer shared-context discovery APIs; this aggregate only includes opted-in workspaces.
   await requireProjectAccess(db, userId, projectId);
   const rows = await db
-    .select()
+    .select({
+      item: workspaceContextItems,
+      workspace: workspaces,
+    })
     .from(workspaceContextItems)
+    .innerJoin(workspaces, eq(workspaces.id, workspaceContextItems.workspaceId))
     .where(
       and(
         eq(workspaceContextItems.projectId, projectId),
         eq(workspaceContextItems.status, 'active'),
+        eq(workspaces.status, 'active'),
       ),
     );
-  return rows.map((row) => serializeItem(row));
+  return rows
+    .filter((row) => normalizeWorkspacePermissions(row.workspace.permissions).shareToProject)
+    .map((row) => serializeItem(row.item));
 }
 
 export async function listWorkspaceContext(db: Database, userId: string, workspaceId: string) {
@@ -625,6 +664,7 @@ export async function deleteContextItem(db: Database, userId: string, itemId: st
     .update(workspaceContextItems)
     .set({ status: 'deleted', updatedAt: new Date() })
     .where(eq(workspaceContextItems.id, itemId));
+  await markSharesForItems(db, [itemId], 'removed');
   await writeAuditEvent(db, {
     action: 'context.deleted',
     resourceType: 'workspace_context_item',
@@ -660,6 +700,11 @@ export async function clearWorkspaceContext(db: Database, userId: string, worksp
         active.map((row) => row.id),
       ),
     );
+  await markSharesForItems(
+    db,
+    active.map((row) => row.id),
+    'removed',
+  );
   await writeAuditEvent(db, {
     action: 'context.deleted',
     resourceType: 'workspace',
@@ -701,6 +746,8 @@ export async function disconnectConnector(db: Database, credential: string, work
       ),
     );
 
+  await markSharesForWorkspace(db, workspaceId, 'stale');
+
   await writeAuditEvent(db, {
     action: 'context.disconnected',
     resourceType: 'workspace',
@@ -724,4 +771,5 @@ export async function markWorkspaceContextRevoked(db: Database, workspaceId: str
         eq(workspaceContextItems.status, 'active'),
       ),
     );
+  await markSharesForWorkspace(db, workspaceId, 'stale');
 }

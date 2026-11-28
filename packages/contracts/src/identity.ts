@@ -14,6 +14,7 @@ export const WorkspacePermissionsSchema = z.object({
   shareFiles: z.boolean(),
   shareCommands: z.boolean(),
   allowInboundSync: z.boolean(),
+  shareToProject: z.boolean(),
 });
 
 export type WorkspacePermissions = z.infer<typeof WorkspacePermissionsSchema>;

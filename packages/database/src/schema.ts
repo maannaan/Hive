@@ -51,11 +51,18 @@ export const syncRunStatusEnum = pgEnum('sync_run_status', [
   'partial',
 ]);
 
+export const projectShareStatusEnum = pgEnum('project_share_status', [
+  'active',
+  'removed',
+  'stale',
+]);
+
 export type WorkspacePermissions = {
   shareContext: boolean;
   shareFiles: boolean;
   shareCommands: boolean;
   allowInboundSync: boolean;
+  shareToProject: boolean;
 };
 
 export const DEFAULT_WORKSPACE_PERMISSIONS: WorkspacePermissions = {
@@ -63,6 +70,7 @@ export const DEFAULT_WORKSPACE_PERMISSIONS: WorkspacePermissions = {
   shareFiles: false,
   shareCommands: false,
   allowInboundSync: false,
+  shareToProject: false,
 };
 
 const timestamps = {
@@ -150,7 +158,7 @@ export const workspaces = pgTable(
       .$type<WorkspacePermissions>()
       .notNull()
       .default(
-        sql`'{"shareContext":false,"shareFiles":false,"shareCommands":false,"allowInboundSync":false}'::jsonb`,
+        sql`'{"shareContext":false,"shareFiles":false,"shareCommands":false,"allowInboundSync":false,"shareToProject":false}'::jsonb`,
       ),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
     localRootName: text('local_root_name'),
@@ -315,6 +323,43 @@ export const workspaceContextItems = pgTable(
   ],
 );
 
+export const projectContextShares = pgTable(
+  'project_context_shares',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    sourceWorkspaceId: uuid('source_workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    sourceContextItemId: uuid('source_context_item_id')
+      .notNull()
+      .references(() => workspaceContextItems.id, { onDelete: 'cascade' }),
+    itemType: contextItemTypeEnum('item_type').notNull(),
+    sourceItemKey: text('source_item_key').notNull(),
+    relativePath: text('relative_path'),
+    contentHash: text('content_hash').notNull(),
+    status: projectShareStatusEnum('status').notNull().default('active'),
+    /** Set when a user explicitly removes from project sharing; blocks auto-resurrect. */
+    userRemovedAt: timestamp('user_removed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('project_context_shares_project_source_uidx').on(
+      table.projectId,
+      table.sourceContextItemId,
+    ),
+    index('project_context_shares_project_id_idx').on(table.projectId),
+    index('project_context_shares_workspace_id_idx').on(table.sourceWorkspaceId),
+    index('project_context_shares_status_idx').on(table.status),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -364,6 +409,7 @@ export const schema = {
   auditEvents,
   workspaceSyncRuns,
   workspaceContextItems,
+  projectContextShares,
   tasks,
   taskEvents,
   taskStatusEnum,
@@ -372,4 +418,5 @@ export const schema = {
   contextItemTypeEnum,
   contextItemStatusEnum,
   syncRunStatusEnum,
+  projectShareStatusEnum,
 };

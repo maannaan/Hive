@@ -9,6 +9,8 @@ export interface WorkspacePermissions {
   shareFiles: boolean;
   shareCommands: boolean;
   allowInboundSync: boolean;
+  /** Opt-in: active local context may appear in project-level discovery. */
+  shareToProject: boolean;
 }
 
 export const DEFAULT_WORKSPACE_PERMISSIONS: WorkspacePermissions = {
@@ -16,7 +18,10 @@ export const DEFAULT_WORKSPACE_PERMISSIONS: WorkspacePermissions = {
   shareFiles: false,
   shareCommands: false,
   allowInboundSync: false,
+  shareToProject: false,
 };
+
+export type ProjectShareStatus = 'active' | 'removed' | 'stale';
 
 export interface Organization {
   id: string;

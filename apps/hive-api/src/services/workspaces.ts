@@ -12,6 +12,7 @@ import {
   assertWorkspaceCanEnroll,
   DomainError,
   mergeWorkspacePermissions,
+  normalizeWorkspacePermissions,
   restrictiveWorkspacePermissions,
 } from '@hive/domain';
 import {
@@ -27,6 +28,7 @@ import {
   requireWorkspaceWriteAccess,
 } from './authorization.js';
 import { writeAuditEvent } from './audit.js';
+import { markSharesForWorkspace, syncProjectSharesForWorkspace } from './project-context.js';
 import { serializeWorkspace } from './serialize.js';
 
 const ENROLLMENT_TTL_MS = 1000 * 60 * 60 * 24;
@@ -210,6 +212,7 @@ export async function updateWorkspacePermissions(
     shareFiles?: boolean | undefined;
     shareCommands?: boolean | undefined;
     allowInboundSync?: boolean | undefined;
+    shareToProject?: boolean | undefined;
   },
 ) {
   const access = await requireWorkspaceWriteAccess(db, userId, workspaceId);
@@ -217,7 +220,8 @@ export async function updateWorkspacePermissions(
     throw new DomainError('FORBIDDEN', 'Cannot update permissions on a revoked workspace');
   }
 
-  const permissions = mergeWorkspacePermissions(access.workspace.permissions, patch);
+  const previous = normalizeWorkspacePermissions(access.workspace.permissions);
+  const permissions = mergeWorkspacePermissions(previous, patch);
   const [updated] = await db
     .update(workspaces)
     .set({ permissions, updatedAt: new Date() })
@@ -227,6 +231,12 @@ export async function updateWorkspacePermissions(
   if (!updated) {
     throw new DomainError('NOT_FOUND', 'Workspace not found');
   }
+
+  const enablingShare = permissions.shareToProject === true && previous.shareToProject === false;
+  await syncProjectSharesForWorkspace(db, workspaceId, permissions, {
+    // May restore lifecycle-removed shares; never clears sticky userRemovedAt.
+    resurrectLifecycleRemoved: enablingShare,
+  });
 
   await writeAuditEvent(db, {
     action: 'workspace.permissions_updated',
@@ -257,6 +267,8 @@ export async function disableWorkspace(db: Database, userId: string, workspaceId
   if (!updated) {
     throw new DomainError('NOT_FOUND', 'Workspace not found');
   }
+
+  await markSharesForWorkspace(db, workspaceId, 'stale');
 
   await writeAuditEvent(db, {
     action: 'workspace.disabled',

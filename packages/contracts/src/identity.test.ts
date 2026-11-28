@@ -18,7 +18,9 @@ describe('identity contracts', () => {
       shareFiles: false,
       shareCommands: false,
       allowInboundSync: false,
+      shareToProject: false,
     });
     expect(parsed.shareContext).toBe(false);
+    expect(parsed.shareToProject).toBe(false);
   });
 });

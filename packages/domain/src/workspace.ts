@@ -5,6 +5,8 @@ import {
   type WorkspaceStatus,
 } from './types.js';
 
+export { DEFAULT_WORKSPACE_PERMISSIONS };
+
 export function restrictiveWorkspacePermissions(): WorkspacePermissions {
   return { ...DEFAULT_WORKSPACE_PERMISSIONS };
 }
@@ -31,6 +33,7 @@ export function mergeWorkspacePermissions(
     shareFiles?: boolean | undefined;
     shareCommands?: boolean | undefined;
     allowInboundSync?: boolean | undefined;
+    shareToProject?: boolean | undefined;
   },
 ): WorkspacePermissions {
   return {
@@ -38,5 +41,17 @@ export function mergeWorkspacePermissions(
     shareFiles: patch.shareFiles ?? current.shareFiles,
     shareCommands: patch.shareCommands ?? current.shareCommands,
     allowInboundSync: patch.allowInboundSync ?? current.allowInboundSync,
+    shareToProject: patch.shareToProject ?? current.shareToProject,
+  };
+}
+
+/** Normalize permissions read from JSONB that may predate shareToProject. */
+export function normalizeWorkspacePermissions(
+  raw: Partial<WorkspacePermissions> | null | undefined,
+): WorkspacePermissions {
+  return {
+    ...DEFAULT_WORKSPACE_PERMISSIONS,
+    ...raw,
+    shareToProject: raw?.shareToProject ?? false,
   };
 }

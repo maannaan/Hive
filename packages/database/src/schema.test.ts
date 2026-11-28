@@ -8,6 +8,7 @@ import {
   tasks,
   userApiTokens,
   users,
+  projectContextShares,
   workspaceContextItems,
   workspaceCredentials,
   workspaceEnrollmentCodes,
@@ -28,6 +29,7 @@ describe('database schema', () => {
     expect(auditEvents).toBeDefined();
     expect(workspaceSyncRuns).toBeDefined();
     expect(workspaceContextItems).toBeDefined();
+    expect(projectContextShares).toBeDefined();
     expect(tasks).toBeDefined();
     expect(taskEvents).toBeDefined();
   });

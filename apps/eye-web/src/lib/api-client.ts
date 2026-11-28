@@ -7,8 +7,12 @@ import {
   ListContextItemsResponseSchema,
   ListOrganizationsResponseSchema,
   ListProjectsResponseSchema,
+  ListSharedProjectContextResponseSchema,
   ListWorkspacesResponseSchema,
   RegisterWorkspaceResponseSchema,
+  RemoveSharedProjectContextResponseSchema,
+  ReshareProjectContextResponseSchema,
+  SharedProjectContextStatusResponseSchema,
   SyncStatusResponseSchema,
   UpdateWorkspacePermissionsResponseSchema,
   WorkspaceActionResponseSchema,
@@ -174,6 +178,39 @@ export async function clearWorkspaceContext(workspaceId: string) {
   return ContextActionResponseSchema.parse(
     await apiFetch(`/api/v1/workspaces/${workspaceId}/context`, {
       method: 'DELETE',
+    }),
+  );
+}
+
+export async function listSharedProjectContext(projectId: string, limit = 50, offset = 0) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  return ListSharedProjectContextResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/shared-context?${params.toString()}`),
+  );
+}
+
+export async function getSharedProjectContextStatus(projectId: string) {
+  return SharedProjectContextStatusResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/shared-context-status`),
+  );
+}
+
+export async function removeSharedProjectContext(projectId: string, shareId: string) {
+  return RemoveSharedProjectContextResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/shared-context/${shareId}`, {
+      method: 'DELETE',
+    }),
+  );
+}
+
+export async function reshareProjectContext(projectId: string, sourceContextItemId: string) {
+  return ReshareProjectContextResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/shared-context/reshare`, {
+      method: 'POST',
+      body: JSON.stringify({ sourceContextItemId }),
     }),
   );
 }

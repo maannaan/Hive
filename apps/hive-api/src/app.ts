@@ -26,6 +26,7 @@ import { WorkflowNotFoundError } from '@temporalio/client';
 import { z } from 'zod';
 import { registerContextRoutes } from './routes/context.js';
 import { registerIdentityRoutes } from './routes/identity.js';
+import { registerProjectContextRoutes } from './routes/project-context.js';
 import { createQueuedTask, findTaskByWorkflowId, updateTaskStatus } from './tasks.js';
 import { checkTemporalHealth, createTemporalClient } from './temporal.js';
 
@@ -97,6 +98,15 @@ export async function buildApp(options: BuildAppOptions) {
       return reply.status(400).send({
         error: 'VALIDATION_ERROR',
         message: 'Request validation failed',
+        requestId: request.id,
+      });
+    }
+
+    const fastifyError = error as { validation?: unknown; statusCode?: number; message?: string };
+    if (fastifyError.validation || fastifyError.statusCode === 400) {
+      return reply.status(400).send({
+        error: 'VALIDATION_ERROR',
+        message: fastifyError.message ?? 'Request validation failed',
         requestId: request.id,
       });
     }
@@ -335,6 +345,9 @@ export async function buildApp(options: BuildAppOptions) {
   // Fastify ZodTypeProvider instance is structurally compatible at runtime.
   await registerIdentityRoutes(app as unknown as Parameters<typeof registerIdentityRoutes>[0]);
   await registerContextRoutes(app as unknown as Parameters<typeof registerContextRoutes>[0]);
+  await registerProjectContextRoutes(
+    app as unknown as Parameters<typeof registerProjectContextRoutes>[0],
+  );
 
   app.addHook('onClose', async () => {
     await database.close();

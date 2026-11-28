@@ -1,4 +1,9 @@
-import type { MembershipRole, Workspace, WorkspacePermissions } from '@hive/domain';
+import {
+  normalizeWorkspacePermissions,
+  type MembershipRole,
+  type Workspace,
+  type WorkspacePermissions,
+} from '@hive/domain';
 
 export function toIso(date: Date | null | undefined): string | null {
   return date ? date.toISOString() : null;
@@ -67,7 +72,7 @@ export function serializeWorkspace(workspace: {
     projectId: workspace.projectId,
     name: workspace.name,
     status: workspace.status,
-    permissions: workspace.permissions,
+    permissions: normalizeWorkspacePermissions(workspace.permissions),
     lastSeenAt: toIso(workspace.lastSeenAt),
     localRootName: workspace.localRootName ?? null,
     lastSyncAt: toIso(workspace.lastSyncAt ?? null),

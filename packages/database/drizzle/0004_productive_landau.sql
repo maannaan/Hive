@@ -1,0 +1,1 @@
+ALTER TABLE "project_context_shares" ADD COLUMN "user_removed_at" timestamp with time zone;

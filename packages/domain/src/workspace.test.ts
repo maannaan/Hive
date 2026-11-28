@@ -13,6 +13,7 @@ describe('workspace domain', () => {
       shareFiles: false,
       shareCommands: false,
       allowInboundSync: false,
+      shareToProject: false,
     });
   });
 

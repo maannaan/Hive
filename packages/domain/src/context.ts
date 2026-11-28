@@ -82,6 +82,7 @@ export function canonicalManifestPayload(input: {
       shareFiles: input.permissionScope.shareFiles,
       shareCommands: input.permissionScope.shareCommands,
       allowInboundSync: input.permissionScope.allowInboundSync,
+      shareToProject: input.permissionScope.shareToProject,
     },
     items,
   });

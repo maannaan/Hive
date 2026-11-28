@@ -8,14 +8,18 @@ import {
   createProject,
   deleteContextItem,
   disableWorkspace,
+  getSharedProjectContextStatus,
   getWorkspaceSyncStatus,
   listOrganizations,
   listProjects,
+  listSharedProjectContext,
   listWorkspaceContext,
   listWorkspaces,
   loginAccount,
   registerAccount,
   registerWorkspace,
+  removeSharedProjectContext,
+  reshareProjectContext,
   revokeWorkspace,
   updateWorkspacePermissions,
 } from '../lib/api-client';
@@ -69,6 +73,16 @@ type SyncStatus = {
   lastSyncRunStatus: string | null;
 };
 
+type SharedContextItem = {
+  id: string;
+  sourceWorkspaceName: string;
+  itemType: string;
+  relativePath: string | null;
+  contentHash: string;
+  status: string;
+  sourceItemKey: string;
+};
+
 export function IdentityConsole() {
   const [user, setUser] = useState<StoredUser | null>(null);
   const [email, setEmail] = useState('');
@@ -89,6 +103,12 @@ export function IdentityConsole() {
   const [enrollmentExpiresAt, setEnrollmentExpiresAt] = useState<string | null>(null);
   const [contextByWorkspace, setContextByWorkspace] = useState<Record<string, ContextItem[]>>({});
   const [syncByWorkspace, setSyncByWorkspace] = useState<Record<string, SyncStatus>>({});
+  const [sharedItems, setSharedItems] = useState<SharedContextItem[]>([]);
+  const [sharedStatus, setSharedStatus] = useState<{
+    discoverableCount: number;
+    removedCount: number;
+    staleCount: number;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -348,7 +368,11 @@ export function IdentityConsole() {
         <select
           className="w-full max-w-md rounded-lg border px-3 py-2"
           value={selectedProjectId}
-          onChange={(event) => setSelectedProjectId(event.target.value)}
+          onChange={(event) => {
+            setSelectedProjectId(event.target.value);
+            setSharedItems([]);
+            setSharedStatus(null);
+          }}
         >
           <option value="">Select project</option>
           {projects.map((project) => (
@@ -357,6 +381,101 @@ export function IdentityConsole() {
             </option>
           ))}
         </select>
+
+        {selectedProjectId ? (
+          <div className="space-y-2 rounded-xl border border-[color:rgba(20,32,27,0.12)] bg-white/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-lg text-[color:var(--hive-forest)]">Shared project context</h4>
+                <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                  Discoverable items opted in via workspace <code>shareToProject</code>. Distinct
+                  from workspace-local captures below.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  startTransition(() => {
+                    void (async () => {
+                      try {
+                        const [list, status] = await Promise.all([
+                          listSharedProjectContext(selectedProjectId),
+                          getSharedProjectContextStatus(selectedProjectId),
+                        ]);
+                        setSharedItems(list.items);
+                        setSharedStatus({
+                          discoverableCount: status.discoverableCount,
+                          removedCount: status.removedCount,
+                          staleCount: status.staleCount,
+                        });
+                        setNotice('Shared project context refreshed.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Shared context load failed');
+                      }
+                    })();
+                  });
+                }}
+              >
+                Refresh shared context
+              </button>
+            </div>
+            {sharedStatus ? (
+              <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                Discoverable: {sharedStatus.discoverableCount} · Removed:{' '}
+                {sharedStatus.removedCount} · Stale: {sharedStatus.staleCount}
+              </p>
+            ) : null}
+            <ul className="space-y-1 text-xs">
+              {sharedItems.length === 0 ? (
+                <li className="text-[color:rgba(20,32,27,0.55)]">
+                  No discoverable shared items (enable shareToProject on a workspace after sync).
+                </li>
+              ) : (
+                sharedItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                  >
+                    <span>
+                      {item.sourceWorkspaceName} · {item.itemType}
+                      {item.relativePath ? ` · ${item.relativePath}` : ''} ·{' '}
+                      {item.contentHash.slice(0, 12)}… · {item.status}
+                    </span>
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        if (!window.confirm('Remove this item from project sharing?')) return;
+                        startTransition(() => {
+                          void (async () => {
+                            try {
+                              await removeSharedProjectContext(selectedProjectId, item.id);
+                              const [list, status] = await Promise.all([
+                                listSharedProjectContext(selectedProjectId),
+                                getSharedProjectContextStatus(selectedProjectId),
+                              ]);
+                              setSharedItems(list.items);
+                              setSharedStatus({
+                                discoverableCount: status.discoverableCount,
+                                removedCount: status.removedCount,
+                                staleCount: status.staleCount,
+                              });
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Remove share failed');
+                            }
+                          })();
+                        });
+                      }}
+                    >
+                      Remove from sharing
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <section id="workspaces" className="space-y-3">
@@ -498,7 +617,13 @@ export function IdentityConsole() {
 
                 <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   {(
-                    ['shareContext', 'shareFiles', 'shareCommands', 'allowInboundSync'] as const
+                    [
+                      'shareContext',
+                      'shareFiles',
+                      'shareCommands',
+                      'allowInboundSync',
+                      'shareToProject',
+                    ] as const
                   ).map((key) => (
                     <label key={key} className="flex items-center gap-2">
                       <input
@@ -610,26 +735,52 @@ export function IdentityConsole() {
                           {item.relativePath ? ` · ${item.relativePath}` : ''} ·{' '}
                           {item.contentHash.slice(0, 12)}…
                         </span>
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={() => {
-                            startTransition(() => {
-                              void (async () => {
-                                try {
-                                  await deleteContextItem(item.id);
-                                  await refreshContext(workspace.id);
-                                } catch (err) {
-                                  setError(
-                                    err instanceof Error ? err.message : 'Remove item failed',
-                                  );
-                                }
-                              })();
-                            });
-                          }}
-                        >
-                          Remove
-                        </button>
+                        <span className="flex flex-wrap gap-2">
+                          {selectedProjectId ? (
+                            <button
+                              type="button"
+                              className="underline"
+                              onClick={() => {
+                                startTransition(() => {
+                                  void (async () => {
+                                    try {
+                                      await reshareProjectContext(selectedProjectId, item.id);
+                                      setNotice(
+                                        'Shared to project (explicit reshare; sticky opt-outs cleared for this item).',
+                                      );
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Reshare failed',
+                                      );
+                                    }
+                                  })();
+                                });
+                              }}
+                            >
+                              Share to project
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="underline"
+                            onClick={() => {
+                              startTransition(() => {
+                                void (async () => {
+                                  try {
+                                    await deleteContextItem(item.id);
+                                    await refreshContext(workspace.id);
+                                  } catch (err) {
+                                    setError(
+                                      err instanceof Error ? err.message : 'Remove item failed',
+                                    );
+                                  }
+                                })();
+                              });
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </span>
                       </li>
                     ))}
                   </ul>
