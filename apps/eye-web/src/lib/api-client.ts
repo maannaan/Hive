@@ -1,6 +1,7 @@
 import {
   AuthTokenResponseSchema,
   ContextActionResponseSchema,
+  ContextQueryResponseSchema,
   ContextSearchResponseSchema,
   CreateOrganizationResponseSchema,
   CreateProjectResponseSchema,
@@ -246,5 +247,50 @@ export async function searchWorkspaceContext(
   if (options.itemType) params.set('itemType', options.itemType);
   return ContextSearchResponseSchema.parse(
     await apiFetch(`/api/v1/workspaces/${workspaceId}/context/search?${params.toString()}`),
+  );
+}
+
+export async function queryProjectContextEvidence(
+  projectId: string,
+  query: string,
+  options: { limit?: number; offset?: number; itemType?: string; sourceWorkspaceId?: string } = {},
+) {
+  return ContextQueryResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/context/query`, {
+      method: 'POST',
+      body: JSON.stringify({
+        query,
+        limit: options.limit ?? 20,
+        offset: options.offset ?? 0,
+        ...(options.itemType || options.sourceWorkspaceId
+          ? {
+              filters: {
+                ...(options.itemType ? { itemType: options.itemType } : {}),
+                ...(options.sourceWorkspaceId
+                  ? { sourceWorkspaceId: options.sourceWorkspaceId }
+                  : {}),
+              },
+            }
+          : {}),
+      }),
+    }),
+  );
+}
+
+export async function queryWorkspaceContextEvidence(
+  workspaceId: string,
+  query: string,
+  options: { limit?: number; offset?: number; itemType?: string } = {},
+) {
+  return ContextQueryResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/context/query`, {
+      method: 'POST',
+      body: JSON.stringify({
+        query,
+        limit: options.limit ?? 20,
+        offset: options.offset ?? 0,
+        ...(options.itemType ? { filters: { itemType: options.itemType } } : {}),
+      }),
+    }),
   );
 }

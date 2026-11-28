@@ -21,6 +21,7 @@ import {
   removeSharedProjectContext,
   reshareProjectContext,
   revokeWorkspace,
+  queryProjectContextEvidence,
   searchProjectContext,
   searchWorkspaceContext,
   updateWorkspacePermissions,
@@ -97,6 +98,18 @@ type SearchResultItem = {
   matchReasons: string[];
 };
 
+type EvidenceItem = {
+  evidenceRef: { contextItemId: string; scope: string; shareId?: string | undefined };
+  provenance: {
+    workspaceName: string;
+    itemType: string;
+    relativePath: string | null;
+    contentHash: string;
+  };
+  title: string | null;
+  retrieval: { score: number; matchReasons: string[] };
+};
+
 export function IdentityConsole() {
   const [user, setUser] = useState<StoredUser | null>(null);
   const [email, setEmail] = useState('');
@@ -136,6 +149,11 @@ export function IdentityConsole() {
     {},
   );
   const [workspaceSearchLoading, setWorkspaceSearchLoading] = useState<Record<string, boolean>>({});
+  const [evidenceQuery, setEvidenceQuery] = useState('');
+  const [evidenceItems, setEvidenceItems] = useState<EvidenceItem[]>([]);
+  const [evidenceTotal, setEvidenceTotal] = useState<number | null>(null);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -403,6 +421,10 @@ export function IdentityConsole() {
             setProjectSearchTotal(null);
             setProjectSearchError(null);
             setProjectSearchQuery('');
+            setEvidenceItems([]);
+            setEvidenceTotal(null);
+            setEvidenceError(null);
+            setEvidenceQuery('');
           }}
         >
           <option value="">Select project</option>
@@ -575,6 +597,81 @@ export function IdentityConsole() {
               {projectSearchTotal !== null && projectSearchResults.length > 0 ? (
                 <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
                   Showing {projectSearchResults.length} of {projectSearchTotal}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-4 space-y-2 border-t border-[color:rgba(20,32,27,0.08)] pt-3">
+              <h5 className="text-sm font-medium text-[color:var(--hive-forest)]">
+                Context evidence query
+              </h5>
+              <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                Typed evidence over M4 retrieval (bounded candidate window; not a complete corpus
+                count).
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className="min-w-[12rem] flex-1 rounded border px-2 py-1 text-sm"
+                  placeholder="Query shared context as evidence"
+                  value={evidenceQuery}
+                  onChange={(event) => setEvidenceQuery(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="rounded border px-2 py-1 text-xs"
+                  disabled={evidenceLoading}
+                  onClick={() => {
+                    setEvidenceLoading(true);
+                    setEvidenceError(null);
+                    startTransition(() => {
+                      void (async () => {
+                        try {
+                          const result = await queryProjectContextEvidence(
+                            selectedProjectId,
+                            evidenceQuery,
+                          );
+                          setEvidenceItems(result.evidence);
+                          setEvidenceTotal(result.total);
+                        } catch (err) {
+                          setEvidenceItems([]);
+                          setEvidenceTotal(null);
+                          setEvidenceError(err instanceof Error ? err.message : 'Query failed');
+                        } finally {
+                          setEvidenceLoading(false);
+                        }
+                      })();
+                    });
+                  }}
+                >
+                  Query evidence
+                </button>
+              </div>
+              {evidenceLoading ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Querying…</p>
+              ) : null}
+              {evidenceError ? <p className="text-xs text-red-700">{evidenceError}</p> : null}
+              {!evidenceLoading &&
+              !evidenceError &&
+              evidenceTotal !== null &&
+              evidenceItems.length === 0 ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">No evidence.</p>
+              ) : null}
+              <ul className="space-y-1 text-xs">
+                {evidenceItems.map((item) => (
+                  <li
+                    key={item.evidenceRef.contextItemId}
+                    className="rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                  >
+                    {item.title ?? item.provenance.itemType} · {item.provenance.workspaceName} ·{' '}
+                    {item.evidenceRef.scope} · score {item.retrieval.score} ·{' '}
+                    {item.retrieval.matchReasons.join(', ')} ·{' '}
+                    {item.provenance.contentHash.slice(0, 12)}…
+                  </li>
+                ))}
+              </ul>
+              {evidenceTotal !== null && evidenceItems.length > 0 ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
+                  Showing {evidenceItems.length} of {evidenceTotal} (bounded window)
                 </p>
               ) : null}
             </div>

@@ -25,6 +25,7 @@ import { createLogger, createRequestId } from '@hive/observability';
 import { WorkflowNotFoundError } from '@temporalio/client';
 import { z } from 'zod';
 import { registerContextRoutes } from './routes/context.js';
+import { registerContextQueryRoutes } from './routes/context-query.js';
 import { registerIdentityRoutes } from './routes/identity.js';
 import { registerProjectContextRoutes } from './routes/project-context.js';
 import { createQueuedTask, findTaskByWorkflowId, updateTaskStatus } from './tasks.js';
@@ -347,6 +348,9 @@ export async function buildApp(options: BuildAppOptions) {
   await registerContextRoutes(app as unknown as Parameters<typeof registerContextRoutes>[0]);
   await registerProjectContextRoutes(
     app as unknown as Parameters<typeof registerProjectContextRoutes>[0],
+  );
+  await registerContextQueryRoutes(
+    app as unknown as Parameters<typeof registerContextQueryRoutes>[0],
   );
 
   app.addHook('onClose', async () => {
