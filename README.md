@@ -2,7 +2,7 @@
 
 Hive is the core intelligence and orchestration platform. **Eye** is the first user-facing application built on top of Hive.
 
-Milestone 0 establishes a production-minded monorepo foundation: typed packages, Fastify API, Temporal worker, PostgreSQL/Drizzle, and a minimal Eye web shell.
+Milestone 0 established the monorepo foundation. Milestone 1 adds identity, organization/project ownership, workspace enrollment, credentials, and audit events.
 
 ## Stack
 

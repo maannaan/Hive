@@ -37,11 +37,12 @@ describe.runIf(runIntegration)('API to Temporal workflow integration', () => {
     expect(started.workflowId).toBeTruthy();
     expect(started.taskId).toBeTruthy();
 
-    let statusBody: {
+    type StatusBody = {
       status: string;
       result?: { taskName: string };
       taskStatus?: string;
-    } | null = null;
+    };
+    let statusBody: StatusBody | null = null;
 
     for (let attempt = 0; attempt < 40; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -50,8 +51,8 @@ describe.runIf(runIntegration)('API to Temporal workflow integration', () => {
         url: `/api/v1/workflows/${started.workflowId}`,
       });
       expect(status.statusCode).toBe(200);
-      statusBody = status.json() as typeof statusBody;
-      if (statusBody?.status === 'COMPLETED') {
+      statusBody = status.json() as StatusBody;
+      if (statusBody.status === 'COMPLETED') {
         break;
       }
     }

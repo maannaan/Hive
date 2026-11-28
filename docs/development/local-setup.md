@@ -51,6 +51,32 @@ curl -X POST http://localhost:3010/api/v1/workflows/demo \
 
 Open Eye at http://localhost:3000 and confirm connection status.
 
+## 6. Milestone 1 identity smoke checks
+
+```bash
+# Register
+curl -s -X POST http://localhost:3010/api/v1/auth/register \
+  -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","displayName":"You","password":"password-12345"}'
+
+# Use returned token as: Authorization: Bearer <token>
+# Create org → project → workspace via Eye UI or API docs at /docs
+```
+
+After registering a workspace in Eye, copy the one-time enrollment code immediately (it is not shown again), then:
+
+```bash
+curl -s -X POST http://localhost:3010/api/v1/workspaces/enroll \
+  -H 'content-type: application/json' \
+  -d '{"enrollmentCode":"enr_..."}'
+```
+
+Apply migrations after pulling schema changes:
+
+```bash
+pnpm db:migrate
+```
+
 ## Troubleshooting
 
 | Symptom                      | Likely cause                 | Fix                                               |

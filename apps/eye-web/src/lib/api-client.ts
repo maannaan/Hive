@@ -1,0 +1,148 @@
+import {
+  AuthTokenResponseSchema,
+  CreateOrganizationResponseSchema,
+  CreateProjectResponseSchema,
+  GetWorkspaceResponseSchema,
+  ListOrganizationsResponseSchema,
+  ListProjectsResponseSchema,
+  ListWorkspacesResponseSchema,
+  RegisterWorkspaceResponseSchema,
+  UpdateWorkspacePermissionsResponseSchema,
+  WorkspaceActionResponseSchema,
+  WorkspacePermissionsSchema,
+  type WorkspacePermissions,
+} from '@hive/contracts';
+import { getHiveApiUrl } from './hive-api';
+import { getStoredToken } from './session';
+
+async function apiFetch(path: string, init: RequestInit = {}): Promise<unknown> {
+  const token = getStoredToken();
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${getHiveApiUrl()}${path}`, {
+    ...init,
+    headers,
+    cache: 'no-store',
+  });
+
+  const json: unknown = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      typeof json === 'object' &&
+      json &&
+      'message' in json &&
+      typeof (json as { message: unknown }).message === 'string'
+        ? (json as { message: string }).message
+        : `Request failed (${response.status})`;
+    throw new Error(message);
+  }
+  return json;
+}
+
+export async function registerAccount(input: {
+  email: string;
+  displayName: string;
+  password: string;
+}) {
+  return AuthTokenResponseSchema.parse(
+    await apiFetch('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function loginAccount(input: { email: string; password: string }) {
+  return AuthTokenResponseSchema.parse(
+    await apiFetch('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function listOrganizations() {
+  return ListOrganizationsResponseSchema.parse(await apiFetch('/api/v1/organizations'));
+}
+
+export async function createOrganization(name: string) {
+  return CreateOrganizationResponseSchema.parse(
+    await apiFetch('/api/v1/organizations', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  );
+}
+
+export async function listProjects(organizationId: string) {
+  return ListProjectsResponseSchema.parse(
+    await apiFetch(`/api/v1/organizations/${organizationId}/projects`),
+  );
+}
+
+export async function createProject(organizationId: string, name: string, description?: string) {
+  return CreateProjectResponseSchema.parse(
+    await apiFetch(`/api/v1/organizations/${organizationId}/projects`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        ...(description ? { description } : {}),
+      }),
+    }),
+  );
+}
+
+export async function listWorkspaces(projectId: string) {
+  return ListWorkspacesResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/workspaces`),
+  );
+}
+
+export async function registerWorkspace(projectId: string, name: string) {
+  return RegisterWorkspaceResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/workspaces`, {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  );
+}
+
+export async function getWorkspace(workspaceId: string) {
+  return GetWorkspaceResponseSchema.parse(await apiFetch(`/api/v1/workspaces/${workspaceId}`));
+}
+
+export async function updateWorkspacePermissions(
+  workspaceId: string,
+  permissions: Partial<WorkspacePermissions>,
+) {
+  WorkspacePermissionsSchema.partial().parse(permissions);
+  return UpdateWorkspacePermissionsResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/permissions`, {
+      method: 'PATCH',
+      body: JSON.stringify({ permissions }),
+    }),
+  );
+}
+
+export async function revokeWorkspace(workspaceId: string) {
+  return WorkspaceActionResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/revoke`, {
+      method: 'POST',
+    }),
+  );
+}
+
+export async function disableWorkspace(workspaceId: string) {
+  return WorkspaceActionResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/disable`, {
+      method: 'POST',
+    }),
+  );
+}

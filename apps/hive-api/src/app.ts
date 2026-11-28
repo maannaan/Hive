@@ -24,6 +24,7 @@ import { DomainError, isDomainError } from '@hive/domain';
 import { createLogger, createRequestId } from '@hive/observability';
 import { WorkflowNotFoundError } from '@temporalio/client';
 import { z } from 'zod';
+import { registerIdentityRoutes } from './routes/identity.js';
 import { createQueuedTask, findTaskByWorkflowId, updateTaskStatus } from './tasks.js';
 import { checkTemporalHealth, createTemporalClient } from './temporal.js';
 
@@ -79,9 +80,11 @@ export async function buildApp(options: BuildAppOptions) {
           ? 400
           : error.code === 'NOT_FOUND'
             ? 404
-            : error.code === 'UNAUTHORIZED' || error.code === 'FORBIDDEN'
-              ? 403
-              : 409;
+            : error.code === 'UNAUTHORIZED'
+              ? 401
+              : error.code === 'FORBIDDEN'
+                ? 403
+                : 409;
       return reply.status(status).send({
         error: error.code,
         message: error.message,
@@ -327,6 +330,9 @@ export async function buildApp(options: BuildAppOptions) {
       }
     },
   );
+
+  // Fastify ZodTypeProvider instance is structurally compatible at runtime.
+  await registerIdentityRoutes(app as unknown as Parameters<typeof registerIdentityRoutes>[0]);
 
   app.addHook('onClose', async () => {
     await database.close();

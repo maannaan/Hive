@@ -18,6 +18,12 @@ const SENSITIVE_KEYS = [
   'api_key',
   'database_url',
   'DATABASE_URL',
+  'enrollmentCode',
+  'credential',
+  'passwordHash',
+  'tokenHash',
+  'codeHash',
+  'credentialHash',
 ] as const;
 
 export function createLogger(options: LoggerOptions): Logger {

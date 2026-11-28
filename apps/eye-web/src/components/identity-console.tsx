@@ -1,0 +1,505 @@
+'use client';
+
+import { useEffect, useState, useTransition } from 'react';
+import type { WorkspacePermissions } from '@hive/contracts';
+import {
+  createOrganization,
+  createProject,
+  disableWorkspace,
+  listOrganizations,
+  listProjects,
+  listWorkspaces,
+  loginAccount,
+  registerAccount,
+  registerWorkspace,
+  revokeWorkspace,
+  updateWorkspacePermissions,
+} from '../lib/api-client';
+import {
+  clearSession,
+  getStoredToken,
+  getStoredUser,
+  storeSession,
+  type StoredUser,
+} from '../lib/session';
+
+type Organization = {
+  id: string;
+  name: string;
+  role: string;
+};
+
+type Project = {
+  id: string;
+  name: string;
+  description: string | null;
+};
+
+type Workspace = {
+  id: string;
+  name: string;
+  status: string;
+  permissions: WorkspacePermissions;
+  lastSeenAt: string | null;
+};
+
+export function IdentityConsole() {
+  const [user, setUser] = useState<StoredUser | null>(null);
+  const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>('');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [orgName, setOrgName] = useState('');
+  const [projectName, setProjectName] = useState('');
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [enrollmentCode, setEnrollmentCode] = useState<string | null>(null);
+  const [enrollmentExpiresAt, setEnrollmentExpiresAt] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const token = getStoredToken();
+    const storedUser = getStoredUser();
+    if (token && storedUser) {
+      setUser(storedUser);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    startTransition(() => {
+      void (async () => {
+        try {
+          setError(null);
+          const result = await listOrganizations();
+          setOrganizations(result.organizations);
+          if (!selectedOrgId && result.organizations[0]) {
+            setSelectedOrgId(result.organizations[0].id);
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to load organizations');
+        }
+      })();
+    });
+  }, [user, selectedOrgId]);
+
+  useEffect(() => {
+    if (!user || !selectedOrgId) {
+      setProjects([]);
+      return;
+    }
+    startTransition(() => {
+      void (async () => {
+        try {
+          const result = await listProjects(selectedOrgId);
+          setProjects(result.projects);
+          if (!selectedProjectId && result.projects[0]) {
+            setSelectedProjectId(result.projects[0].id);
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to load projects');
+        }
+      })();
+    });
+  }, [user, selectedOrgId, selectedProjectId]);
+
+  useEffect(() => {
+    if (!user || !selectedProjectId) {
+      setWorkspaces([]);
+      return;
+    }
+    startTransition(() => {
+      void (async () => {
+        try {
+          const result = await listWorkspaces(selectedProjectId);
+          setWorkspaces(result.workspaces);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to load workspaces');
+        }
+      })();
+    });
+  }, [user, selectedProjectId]);
+
+  async function handleAuth(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const result =
+        mode === 'register'
+          ? await registerAccount({ email, displayName, password })
+          : await loginAccount({ email, password });
+      storeSession(result.token, result.user);
+      setUser(result.user);
+      setPassword('');
+      setNotice('Signed in. Session token is stored locally in this browser.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed');
+    }
+  }
+
+  if (!user) {
+    return (
+      <section className="rounded-2xl border border-[color:rgba(31,77,58,0.2)] bg-white/70 p-6 shadow-sm">
+        <h2 className="text-2xl text-[color:var(--hive-forest)]">
+          {mode === 'register' ? 'Create Eye account' : 'Sign in'}
+        </h2>
+        <p className="mt-2 text-sm text-[color:rgba(20,32,27,0.7)]">
+          Milestone 1 identity uses Hive-issued bearer tokens. Passwords never leave the API
+          boundary as plaintext logs.
+        </p>
+        <form className="mt-4 space-y-3" onSubmit={(event) => void handleAuth(event)}>
+          <input
+            className="w-full rounded-lg border px-3 py-2"
+            placeholder="Email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+          {mode === 'register' ? (
+            <input
+              className="w-full rounded-lg border px-3 py-2"
+              placeholder="Display name"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              required
+            />
+          ) : null}
+          <input
+            className="w-full rounded-lg border px-3 py-2"
+            placeholder="Password (10+ chars)"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-[color:var(--hive-forest)] px-4 py-2 text-white"
+          >
+            {mode === 'register' ? 'Register' : 'Sign in'}
+          </button>
+        </form>
+        <button
+          type="button"
+          className="mt-3 text-sm underline"
+          onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
+        >
+          {mode === 'register' ? 'Already have an account? Sign in' : 'Need an account? Register'}
+        </button>
+        {error ? <p className="mt-3 text-sm text-[#8c3c28]">{error}</p> : null}
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:rgba(31,77,58,0.2)] bg-white/70 p-5">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--hive-moss)]">
+            Signed in
+          </p>
+          <h2 className="text-xl text-[color:var(--hive-forest)]">{user.displayName}</h2>
+          <p className="text-sm text-[color:rgba(20,32,27,0.7)]">{user.email}</p>
+        </div>
+        <button
+          type="button"
+          className="rounded-lg border px-3 py-2 text-sm"
+          onClick={() => {
+            clearSession();
+            setUser(null);
+            setOrganizations([]);
+            setProjects([]);
+            setWorkspaces([]);
+          }}
+        >
+          Sign out
+        </button>
+      </section>
+
+      {error ? <p className="text-sm text-[#8c3c28]">{error}</p> : null}
+      {notice ? <p className="text-sm text-[color:var(--hive-forest)]">{notice}</p> : null}
+      {pending ? <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Refreshing…</p> : null}
+
+      <section id="organizations" className="space-y-3">
+        <h3 className="text-2xl text-[color:var(--hive-forest)]">Organizations</h3>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="rounded-lg border px-3 py-2"
+            placeholder="New organization name"
+            value={orgName}
+            onChange={(event) => setOrgName(event.target.value)}
+          />
+          <button
+            type="button"
+            className="rounded-lg bg-[color:var(--hive-forest)] px-3 py-2 text-white"
+            onClick={() => {
+              startTransition(() => {
+                void (async () => {
+                  try {
+                    const result = await createOrganization(orgName);
+                    setOrgName('');
+                    setOrganizations((current) => [...current, result.organization]);
+                    setSelectedOrgId(result.organization.id);
+                    setNotice('Organization created.');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Create organization failed');
+                  }
+                })();
+              });
+            }}
+          >
+            Create organization
+          </button>
+        </div>
+        <select
+          className="w-full max-w-md rounded-lg border px-3 py-2"
+          value={selectedOrgId}
+          onChange={(event) => {
+            setSelectedOrgId(event.target.value);
+            setSelectedProjectId('');
+          }}
+        >
+          <option value="">Select organization</option>
+          {organizations.map((org) => (
+            <option key={org.id} value={org.id}>
+              {org.name} ({org.role})
+            </option>
+          ))}
+        </select>
+      </section>
+
+      <section id="projects" className="space-y-3">
+        <h3 className="text-2xl text-[color:var(--hive-forest)]">Projects</h3>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="rounded-lg border px-3 py-2"
+            placeholder="New project name"
+            value={projectName}
+            onChange={(event) => setProjectName(event.target.value)}
+          />
+          <button
+            type="button"
+            className="rounded-lg bg-[color:var(--hive-forest)] px-3 py-2 text-white"
+            disabled={!selectedOrgId}
+            onClick={() => {
+              if (!selectedOrgId) return;
+              startTransition(() => {
+                void (async () => {
+                  try {
+                    const result = await createProject(selectedOrgId, projectName);
+                    setProjectName('');
+                    setProjects((current) => [...current, result.project]);
+                    setSelectedProjectId(result.project.id);
+                    setNotice('Project created.');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Create project failed');
+                  }
+                })();
+              });
+            }}
+          >
+            Create project
+          </button>
+        </div>
+        <select
+          className="w-full max-w-md rounded-lg border px-3 py-2"
+          value={selectedProjectId}
+          onChange={(event) => setSelectedProjectId(event.target.value)}
+        >
+          <option value="">Select project</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      <section id="workspaces" className="space-y-3">
+        <h3 className="text-2xl text-[color:var(--hive-forest)]">Workspaces</h3>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="rounded-lg border px-3 py-2"
+            placeholder="Register workspace name"
+            value={workspaceName}
+            onChange={(event) => setWorkspaceName(event.target.value)}
+          />
+          <button
+            type="button"
+            className="rounded-lg bg-[color:var(--hive-forest)] px-3 py-2 text-white"
+            disabled={!selectedProjectId}
+            onClick={() => {
+              if (!selectedProjectId) return;
+              startTransition(() => {
+                void (async () => {
+                  try {
+                    const result = await registerWorkspace(selectedProjectId, workspaceName);
+                    setWorkspaceName('');
+                    setWorkspaces((current) => [...current, result.workspace]);
+                    setEnrollmentCode(result.enrollmentCode);
+                    setEnrollmentExpiresAt(result.enrollmentExpiresAt);
+                    setNotice(
+                      'Workspace registered. Copy the enrollment code now — it will not be shown again.',
+                    );
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Register workspace failed');
+                  }
+                })();
+              });
+            }}
+          >
+            Register workspace
+          </button>
+        </div>
+
+        {enrollmentCode ? (
+          <div className="rounded-xl border border-dashed border-[color:rgba(212,160,23,0.5)] bg-[#fff8e8] p-4 text-sm">
+            <p className="font-medium">One-time enrollment code</p>
+            <code className="mt-2 block break-all">{enrollmentCode}</code>
+            <p className="mt-2 text-xs">Expires at {enrollmentExpiresAt}</p>
+            <p className="mt-1 text-xs">
+              Use `POST /api/v1/workspaces/enroll` with this code. The workspace credential returned
+              there is also shown only once.
+            </p>
+            <button
+              type="button"
+              className="mt-3 underline"
+              onClick={() => {
+                setEnrollmentCode(null);
+                setEnrollmentExpiresAt(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
+        <div className="space-y-4">
+          {workspaces.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[color:rgba(20,32,27,0.2)] bg-white/50 p-5 text-sm">
+              No workspaces yet.
+            </div>
+          ) : (
+            workspaces.map((workspace) => (
+              <article
+                key={workspace.id}
+                className="rounded-xl border border-[color:rgba(20,32,27,0.12)] bg-white/70 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h4 className="text-lg text-[color:var(--hive-forest)]">{workspace.name}</h4>
+                    <p className="text-sm">Status: {workspace.status}</p>
+                    <p className="text-xs text-[color:rgba(20,32,27,0.6)]">
+                      Last seen:{' '}
+                      {workspace.lastSeenAt
+                        ? new Date(workspace.lastSeenAt).toLocaleString()
+                        : 'never'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="rounded border px-2 py-1 text-xs"
+                      onClick={() => {
+                        startTransition(() => {
+                          void (async () => {
+                            try {
+                              const result = await disableWorkspace(workspace.id);
+                              setWorkspaces((current) =>
+                                current.map((item) =>
+                                  item.id === workspace.id ? result.workspace : item,
+                                ),
+                              );
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Disable failed');
+                            }
+                          })();
+                        });
+                      }}
+                    >
+                      Disable
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded border border-[#8c3c28] px-2 py-1 text-xs text-[#8c3c28]"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Revoke workspace "${workspace.name}"? Credentials will stop working.`,
+                          )
+                        ) {
+                          return;
+                        }
+                        startTransition(() => {
+                          void (async () => {
+                            try {
+                              const result = await revokeWorkspace(workspace.id);
+                              setWorkspaces((current) =>
+                                current.map((item) =>
+                                  item.id === workspace.id ? result.workspace : item,
+                                ),
+                              );
+                              setNotice('Workspace revoked.');
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Revoke failed');
+                            }
+                          })();
+                        });
+                      }}
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                  {(
+                    ['shareContext', 'shareFiles', 'shareCommands', 'allowInboundSync'] as const
+                  ).map((key) => (
+                    <label key={key} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={workspace.permissions[key]}
+                        disabled={workspace.status === 'revoked'}
+                        onChange={(event) => {
+                          const nextValue = event.target.checked;
+                          startTransition(() => {
+                            void (async () => {
+                              try {
+                                const result = await updateWorkspacePermissions(workspace.id, {
+                                  [key]: nextValue,
+                                });
+                                setWorkspaces((current) =>
+                                  current.map((item) =>
+                                    item.id === workspace.id ? result.workspace : item,
+                                  ),
+                                );
+                                setNotice('Permissions updated.');
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error ? err.message : 'Permission update failed',
+                                );
+                              }
+                            })();
+                          });
+                        }}
+                      />
+                      {key}
+                    </label>
+                  ))}
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

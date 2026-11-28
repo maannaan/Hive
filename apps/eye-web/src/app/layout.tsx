@@ -24,8 +24,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </div>
               <nav className="flex gap-4 text-sm text-[color:var(--hive-ink)]">
                 <a href="/">Overview</a>
+                <a href="/#organizations">Organizations</a>
                 <a href="/#projects">Projects</a>
-                <a href="/#tasks">Tasks</a>
+                <a href="/#workspaces">Workspaces</a>
               </nav>
             </div>
           </header>
