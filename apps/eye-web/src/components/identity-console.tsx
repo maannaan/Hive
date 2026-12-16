@@ -10,6 +10,7 @@ import {
   inviteToProject,
   listMyInvitations,
   listProjectActivity,
+  listProjectDependents,
   listProjectWorkItems,
   planProjectContext,
   requestProjectDraftApproval,
@@ -34,6 +35,7 @@ import {
   reshareProjectContext,
   revokeWorkspace,
   queryProjectContextEvidence,
+  refreshProjectDependencies,
   searchProjectContext,
   searchWorkspaceContext,
   updateWorkspacePermissions,
@@ -90,6 +92,7 @@ type SyncStatus = {
 
 type SharedContextItem = {
   id: string;
+  sourceContextItemId: string;
   sourceWorkspaceName: string;
   itemType: string;
   relativePath: string | null;
@@ -202,6 +205,7 @@ export function IdentityConsole() {
     Array<{ id: string; title: string; ownerUserId: string }>
   >([]);
   const [handoffEmail, setHandoffEmail] = useState('');
+  const [dependentsByItem, setDependentsByItem] = useState<Record<string, string[]>>({});
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -687,6 +691,24 @@ export function IdentityConsole() {
               >
                 Refresh shared context
               </button>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  startTransition(() => {
+                    void (async () => {
+                      try {
+                        const recorded = await refreshProjectDependencies(selectedProjectId);
+                        setNotice(`Recorded ${recorded.edgeCount} dependency edges.`);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Dependency refresh failed');
+                      }
+                    })();
+                  });
+                }}
+              >
+                Record dependencies
+              </button>
             </div>
             {sharedStatus ? (
               <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
@@ -710,34 +732,72 @@ export function IdentityConsole() {
                       {item.relativePath ? ` · ${item.relativePath}` : ''} ·{' '}
                       {item.contentHash.slice(0, 12)}… · {item.status}
                     </span>
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => {
-                        if (!window.confirm('Remove this item from project sharing?')) return;
-                        startTransition(() => {
-                          void (async () => {
-                            try {
-                              await removeSharedProjectContext(selectedProjectId, item.id);
-                              const [list, status] = await Promise.all([
-                                listSharedProjectContext(selectedProjectId),
-                                getSharedProjectContextStatus(selectedProjectId),
-                              ]);
-                              setSharedItems(list.items);
-                              setSharedStatus({
-                                discoverableCount: status.discoverableCount,
-                                removedCount: status.removedCount,
-                                staleCount: status.staleCount,
-                              });
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Remove share failed');
-                            }
-                          })();
-                        });
-                      }}
-                    >
-                      Remove from sharing
-                    </button>
+                    <span className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          startTransition(() => {
+                            void (async () => {
+                              try {
+                                const impact = await listProjectDependents(
+                                  selectedProjectId,
+                                  item.sourceContextItemId,
+                                );
+                                setDependentsByItem((current) => ({
+                                  ...current,
+                                  [item.id]: impact.dependents.map((dependent) => dependent.label),
+                                }));
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error ? err.message : 'Dependency lookup failed',
+                                );
+                              }
+                            })();
+                          });
+                        }}
+                      >
+                        What depends on this
+                      </button>
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          if (!window.confirm('Remove this item from project sharing?')) return;
+                          startTransition(() => {
+                            void (async () => {
+                              try {
+                                await removeSharedProjectContext(selectedProjectId, item.id);
+                                const [list, status] = await Promise.all([
+                                  listSharedProjectContext(selectedProjectId),
+                                  getSharedProjectContextStatus(selectedProjectId),
+                                ]);
+                                setSharedItems(list.items);
+                                setSharedStatus({
+                                  discoverableCount: status.discoverableCount,
+                                  removedCount: status.removedCount,
+                                  staleCount: status.staleCount,
+                                });
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error ? err.message : 'Remove share failed',
+                                );
+                              }
+                            })();
+                          });
+                        }}
+                      >
+                        Remove from sharing
+                      </button>
+                    </span>
+                    {dependentsByItem[item.id] ? (
+                      <span className="basis-full text-[color:rgba(20,32,27,0.65)]">
+                        Dependents:{' '}
+                        {dependentsByItem[item.id]!.length > 0
+                          ? dependentsByItem[item.id]!.join(', ')
+                          : 'none'}
+                      </span>
+                    ) : null}
                   </li>
                 ))
               )}

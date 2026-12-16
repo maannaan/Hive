@@ -15,6 +15,8 @@ import {
   actionDrafts,
   projectInvitations,
   projectMemberships,
+  graphEdges,
+  graphNodes,
   workItems,
   workspaceContextItems,
   workspaceCredentials,
@@ -44,6 +46,8 @@ describe('database schema', () => {
     expect(projectMemberships).toBeDefined();
     expect(projectInvitations).toBeDefined();
     expect(workItems).toBeDefined();
+    expect(graphNodes).toBeDefined();
+    expect(graphEdges).toBeDefined();
     expect(tasks).toBeDefined();
     expect(taskEvents).toBeDefined();
   });

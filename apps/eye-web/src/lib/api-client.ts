@@ -4,6 +4,8 @@ import {
   ContextAnswerResponseSchema,
   ActionApprovalResponseSchema,
   ActionDraftResponseSchema,
+  DependencyImpactResponseSchema,
+  RefreshDependenciesResponseSchema,
   ListActivityResponseSchema,
   ListProjectInvitationsResponseSchema,
   ListWorkItemsResponseSchema,
@@ -418,6 +420,20 @@ export async function handoffProjectWorkItem(projectId: string, workItemId: stri
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
+  );
+}
+
+export async function refreshProjectDependencies(projectId: string) {
+  return RefreshDependenciesResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/dependencies`, { method: 'POST' }),
+  );
+}
+
+export async function listProjectDependents(projectId: string, contextItemId: string) {
+  return DependencyImpactResponseSchema.parse(
+    await apiFetch(
+      `/api/v1/projects/${projectId}/dependencies?contextItemId=${encodeURIComponent(contextItemId)}`,
+    ),
   );
 }
 

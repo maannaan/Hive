@@ -85,8 +85,8 @@ flowchart LR
 | Planner and capability registry (review only)   | Shipped  |
 | Approved draft summary (one use, expires)       | Shipped  |
 | Project invitations, activity, and handoff      | Shipped  |
+| Postgres dependency edges                       | Shipped  |
 | Unattended execution                            | Later    |
-| Team invitations beyond organization membership | Later    |
 | Embeddings or a graph database                  | Later    |
 
 Product direction: [blueprint](docs/product/hive-eye-detailed-development-blueprint.html). Authorization limits for this release: [launch notes](docs/security/launch-notes.md).

@@ -11,3 +11,4 @@ export * from './context-answer.js';
 export * from './context-plan.js';
 export * from './context-draft.js';
 export * from './team.js';
+export * from './dependencies.js';

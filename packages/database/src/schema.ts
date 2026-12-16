@@ -557,6 +557,54 @@ export const workItems = pgTable(
   ],
 );
 
+export const graphNodes = pgTable(
+  'graph_nodes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    contextItemId: uuid('context_item_id')
+      .notNull()
+      .references(() => workspaceContextItems.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('graph_nodes_project_item_uidx').on(table.projectId, table.contextItemId),
+    index('graph_nodes_project_id_idx').on(table.projectId),
+  ],
+);
+
+export const graphEdges = pgTable(
+  'graph_edges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    fromNodeId: uuid('from_node_id')
+      .notNull()
+      .references(() => graphNodes.id, { onDelete: 'cascade' }),
+    toNodeId: uuid('to_node_id')
+      .notNull()
+      .references(() => graphNodes.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().default('depends_on'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('graph_edges_from_to_kind_uidx').on(table.fromNodeId, table.toNodeId, table.kind),
+    index('graph_edges_project_id_idx').on(table.projectId),
+    index('graph_edges_to_node_id_idx').on(table.toNodeId),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -614,6 +662,8 @@ export const schema = {
   projectMemberships,
   projectInvitations,
   workItems,
+  graphNodes,
+  graphEdges,
   tasks,
   taskEvents,
   taskStatusEnum,
