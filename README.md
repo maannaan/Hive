@@ -82,7 +82,7 @@ flowchart LR
 | Lexical retrieval and typed evidence            | Shipped  |
 | Bounded context packs                           | Shipped  |
 | Cited answers from an authorized pack           | Shipped  |
-| Planner and capability registry                 | Later    |
+| Planner and capability registry (review only)   | Shipped  |
 | Unattended execution                            | Later    |
 | Team invitations beyond organization membership | Later    |
 | Embeddings or a graph database                  | Later    |

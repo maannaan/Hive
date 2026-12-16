@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import type { WorkspacePermissions } from '@hive/contracts';
 import {
   answerProjectContext,
+  planProjectContext,
   assembleProjectContextPack,
   clearWorkspaceContext,
   createOrganization,
@@ -170,6 +171,13 @@ export function IdentityConsole() {
   >([]);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [answerLoading, setAnswerLoading] = useState(false);
+  const [planStatus, setPlanStatus] = useState<string | null>(null);
+  const [planGoal, setPlanGoal] = useState<string | null>(null);
+  const [planSteps, setPlanSteps] = useState<
+    Array<{ stepId: string; capability: string; title: string; acceptanceCheck: string }>
+  >([]);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -852,6 +860,86 @@ export function IdentityConsole() {
                           </li>
                         );
                       })}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-3 space-y-2 border-t border-[color:rgba(20,32,27,0.08)] pt-3">
+                <h5 className="text-sm font-medium text-[color:var(--hive-forest)]">
+                  Propose a plan for review
+                </h5>
+                <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                  Hive proposes steps from the authorized pack only. Nothing runs until a later
+                  approval.
+                </p>
+                <button
+                  type="button"
+                  className="rounded border px-2 py-1 text-xs"
+                  disabled={planLoading || evidenceItems.length === 0 || !answerQuestion.trim()}
+                  onClick={() => {
+                    setPlanLoading(true);
+                    setPlanError(null);
+                    startTransition(() => {
+                      void (async () => {
+                        try {
+                          const projectEvidence = evidenceItems
+                            .filter(
+                              (item) =>
+                                item.evidenceRef.scope === 'project_shared' &&
+                                typeof item.evidenceRef.shareId === 'string',
+                            )
+                            .slice(0, 10)
+                            .map((item) => ({
+                              evidenceRef: {
+                                contextItemId: item.evidenceRef.contextItemId,
+                                scope: 'project_shared' as const,
+                                shareId: item.evidenceRef.shareId!,
+                              },
+                              expectedContentHash: item.provenance.contentHash,
+                            }));
+                          const result = await planProjectContext(
+                            selectedProjectId,
+                            answerQuestion,
+                            projectEvidence,
+                          );
+                          setPlanStatus(result.status);
+                          setPlanGoal(result.goal);
+                          setPlanSteps(
+                            result.steps.map((step) => ({
+                              stepId: step.stepId,
+                              capability: step.capability,
+                              title: step.title,
+                              acceptanceCheck: step.acceptanceCheck,
+                            })),
+                          );
+                        } catch (err) {
+                          setPlanStatus(null);
+                          setPlanGoal(null);
+                          setPlanSteps([]);
+                          setPlanError(err instanceof Error ? err.message : 'Plan failed');
+                        } finally {
+                          setPlanLoading(false);
+                        }
+                      })();
+                    });
+                  }}
+                >
+                  Propose plan
+                </button>
+                {planLoading ? (
+                  <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Planning…</p>
+                ) : null}
+                {planError ? <p className="text-xs text-red-700">{planError}</p> : null}
+                {planGoal ? (
+                  <div className="space-y-1 text-xs">
+                    <p className="text-[color:rgba(20,32,27,0.55)]">{planStatus}</p>
+                    <p className="whitespace-pre-wrap break-words">{planGoal}</p>
+                    <ul className="space-y-1">
+                      {planSteps.map((step) => (
+                        <li key={step.stepId}>
+                          {step.capability}: {step.title}. Check: {step.acceptanceCheck}
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 ) : null}

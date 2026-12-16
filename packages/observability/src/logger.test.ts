@@ -48,6 +48,8 @@ describe('observability', () => {
         question: 'secret question about the pack',
         answer: 'secret answer excerpt',
         claims: [{ text: 'secret claim text' }],
+        goal: 'secret plan goal',
+        acceptanceCheck: 'secret acceptance check',
       });
       (logger as { flush?: () => void }).flush?.();
     } finally {
@@ -61,5 +63,7 @@ describe('observability', () => {
     expect(output).not.toContain('secret question about the pack');
     expect(output).not.toContain('secret answer excerpt');
     expect(output).not.toContain('secret claim text');
+    expect(output).not.toContain('secret plan goal');
+    expect(output).not.toContain('secret acceptance check');
   });
 });

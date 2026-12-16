@@ -36,6 +36,20 @@
       "when": 1795891353791,
       "tag": "0004_productive_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797440080700,
+      "tag": "0005_workable_colleen_wing",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797440294445,
+      "tag": "0006_spooky_patch",
+      "breakpoints": true
     }
   ]
 }

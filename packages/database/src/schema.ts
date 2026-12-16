@@ -57,6 +57,10 @@ export const projectShareStatusEnum = pgEnum('project_share_status', [
   'stale',
 ]);
 
+export const contextPlanStatusEnum = pgEnum('context_plan_status', ['proposed', 'uncertain']);
+
+export const contextPlanRiskEnum = pgEnum('context_plan_risk', ['low', 'medium', 'high']);
+
 export type WorkspacePermissions = {
   shareContext: boolean;
   shareFiles: boolean;
@@ -360,6 +364,66 @@ export const projectContextShares = pgTable(
   ],
 );
 
+export const contextPlans = pgTable(
+  'context_plans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: contextPlanStatusEnum('status').notNull(),
+    goal: text('goal').notNull(),
+    risk: contextPlanRiskEnum('risk').notNull(),
+    packItemIds: jsonb('pack_item_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    packExcerpts: jsonb('pack_excerpts')
+      .$type<Array<{ contextItemId: string; title: string | null; contentText: string }>>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    ...timestamps,
+  },
+  (table) => [
+    index('context_plans_project_id_idx').on(table.projectId),
+    index('context_plans_workspace_id_idx').on(table.workspaceId),
+    index('context_plans_organization_id_idx').on(table.organizationId),
+  ],
+);
+
+export const contextPlanSteps = pgTable(
+  'context_plan_steps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => contextPlans.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    stepKey: text('step_key').notNull(),
+    title: text('title').notNull(),
+    capability: text('capability').notNull(),
+    dependsOn: jsonb('depends_on')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    risk: contextPlanRiskEnum('risk').notNull(),
+    acceptanceCheck: text('acceptance_check').notNull(),
+    contextItemIds: jsonb('context_item_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+  },
+  (table) => [
+    uniqueIndex('context_plan_steps_plan_key_uidx').on(table.planId, table.stepKey),
+    index('context_plan_steps_plan_id_idx').on(table.planId),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -410,6 +474,8 @@ export const schema = {
   workspaceSyncRuns,
   workspaceContextItems,
   projectContextShares,
+  contextPlans,
+  contextPlanSteps,
   tasks,
   taskEvents,
   taskStatusEnum,
@@ -419,4 +485,6 @@ export const schema = {
   contextItemStatusEnum,
   syncRunStatusEnum,
   projectShareStatusEnum,
+  contextPlanStatusEnum,
+  contextPlanRiskEnum,
 };
