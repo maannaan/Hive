@@ -84,6 +84,7 @@ flowchart LR
 | Cited answers from an authorized pack           | Shipped  |
 | Planner and capability registry (review only)   | Shipped  |
 | Approved draft summary (one use, expires)       | Shipped  |
+| Project invitations, activity, and handoff      | Shipped  |
 | Unattended execution                            | Later    |
 | Team invitations beyond organization membership | Later    |
 | Embeddings or a graph database                  | Later    |

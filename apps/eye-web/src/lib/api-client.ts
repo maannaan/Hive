@@ -4,6 +4,11 @@ import {
   ContextAnswerResponseSchema,
   ActionApprovalResponseSchema,
   ActionDraftResponseSchema,
+  ListActivityResponseSchema,
+  ListProjectInvitationsResponseSchema,
+  ListWorkItemsResponseSchema,
+  ProjectInvitationResponseSchema,
+  WorkItemResponseSchema,
   ContextPlanResponseSchema,
   ContextPackResponseSchema,
   ContextQueryResponseSchema,
@@ -365,6 +370,53 @@ export async function writeProjectDraft(projectId: string, planId: string, appro
     await apiFetch(`/api/v1/projects/${projectId}/plans/${planId}/drafts`, {
       method: 'POST',
       body: JSON.stringify({ approvalId }),
+    }),
+  );
+}
+
+export async function listMyInvitations() {
+  return ListProjectInvitationsResponseSchema.parse(await apiFetch('/api/v1/invitations'));
+}
+
+export async function inviteToProject(projectId: string, email: string) {
+  return ProjectInvitationResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  );
+}
+
+export async function acceptProjectInvitation(invitationId: string) {
+  return ProjectInvitationResponseSchema.parse(
+    await apiFetch(`/api/v1/invitations/${invitationId}/accept`, { method: 'POST' }),
+  );
+}
+
+export async function listProjectActivity(projectId: string) {
+  return ListActivityResponseSchema.parse(await apiFetch(`/api/v1/projects/${projectId}/activity`));
+}
+
+export async function listProjectWorkItems(projectId: string) {
+  return ListWorkItemsResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/work-items`),
+  );
+}
+
+export async function createProjectWorkItem(projectId: string, title: string) {
+  return WorkItemResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/work-items`, {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+  );
+}
+
+export async function handoffProjectWorkItem(projectId: string, workItemId: string, email: string) {
+  return WorkItemResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/work-items/${workItemId}/handoff`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
   );
 }

@@ -40,6 +40,7 @@ const SENSITIVE_KEYS = [
   'acceptanceCheck',
   'packExcerpts',
   'body',
+  'details',
 ] as const;
 
 /** Redact sensitive query params embedded in request URLs (pino key redaction cannot). */

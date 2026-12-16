@@ -4,6 +4,13 @@ import { useEffect, useState, useTransition } from 'react';
 import type { WorkspacePermissions } from '@hive/contracts';
 import {
   answerProjectContext,
+  acceptProjectInvitation,
+  createProjectWorkItem,
+  handoffProjectWorkItem,
+  inviteToProject,
+  listMyInvitations,
+  listProjectActivity,
+  listProjectWorkItems,
   planProjectContext,
   requestProjectDraftApproval,
   writeProjectDraft,
@@ -185,6 +192,16 @@ export function IdentityConsole() {
   const [draftBody, setDraftBody] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftLoading, setDraftLoading] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [invitations, setInvitations] = useState<
+    Array<{ id: string; projectId: string; email: string }>
+  >([]);
+  const [activityEvents, setActivityEvents] = useState<Array<{ id: string; action: string }>>([]);
+  const [workItemTitle, setWorkItemTitle] = useState('');
+  const [workItems, setWorkItems] = useState<
+    Array<{ id: string; title: string; ownerUserId: string }>
+  >([]);
+  const [handoffEmail, setHandoffEmail] = useState('');
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -210,8 +227,12 @@ export function IdentityConsole() {
       void (async () => {
         try {
           setError(null);
-          const result = await listOrganizations();
+          const [result, pendingInvites] = await Promise.all([
+            listOrganizations(),
+            listMyInvitations(),
+          ]);
           setOrganizations(result.organizations);
+          setInvitations(pendingInvites.invitations);
           if (!selectedOrgId && result.organizations[0]) {
             setSelectedOrgId(result.organizations[0].id);
           }
@@ -465,6 +486,169 @@ export function IdentityConsole() {
             </option>
           ))}
         </select>
+
+        {invitations.length > 0 ? (
+          <ul className="space-y-1 text-sm">
+            {invitations.map((invitation) => (
+              <li key={invitation.id}>
+                Invitation to project {invitation.projectId}
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    startTransition(() => {
+                      void (async () => {
+                        try {
+                          await acceptProjectInvitation(invitation.id);
+                          setInvitations((current) =>
+                            current.filter((item) => item.id !== invitation.id),
+                          );
+                          setNotice('Invitation accepted.');
+                          const orgs = await listOrganizations();
+                          setOrganizations(orgs.organizations);
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'Accept failed');
+                        }
+                      })();
+                    });
+                  }}
+                >
+                  Accept
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {selectedProjectId ? (
+          <div className="space-y-2 rounded-xl border border-[color:rgba(20,32,27,0.12)] bg-white/70 p-4">
+            <h4 className="text-lg text-[color:var(--hive-forest)]">Team</h4>
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="rounded border px-2 py-1 text-sm"
+                placeholder="Invite existing account by email"
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+              />
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  startTransition(() => {
+                    void (async () => {
+                      try {
+                        await inviteToProject(selectedProjectId, inviteEmail);
+                        setInviteEmail('');
+                        setNotice('Invitation sent.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Invite failed');
+                      }
+                    })();
+                  });
+                }}
+              >
+                Invite
+              </button>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  startTransition(() => {
+                    void (async () => {
+                      try {
+                        const [activity, items] = await Promise.all([
+                          listProjectActivity(selectedProjectId),
+                          listProjectWorkItems(selectedProjectId),
+                        ]);
+                        setActivityEvents(activity.events);
+                        setWorkItems(items.workItems);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Team load failed');
+                      }
+                    })();
+                  });
+                }}
+              >
+                Load activity and work
+              </button>
+            </div>
+            <ul className="space-y-1 text-xs">
+              {activityEvents.map((event) => (
+                <li key={event.id}>{event.action}</li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="rounded border px-2 py-1 text-sm"
+                placeholder="Work item title"
+                value={workItemTitle}
+                onChange={(event) => setWorkItemTitle(event.target.value)}
+              />
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  startTransition(() => {
+                    void (async () => {
+                      try {
+                        const created = await createProjectWorkItem(
+                          selectedProjectId,
+                          workItemTitle,
+                        );
+                        setWorkItemTitle('');
+                        setWorkItems((current) => [created.workItem, ...current]);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Work item failed');
+                      }
+                    })();
+                  });
+                }}
+              >
+                Create work item
+              </button>
+            </div>
+            <ul className="space-y-1 text-sm">
+              {workItems.map((item) => (
+                <li key={item.id}>
+                  {item.title}
+                  <input
+                    className="ml-2 rounded border px-2 py-1 text-xs"
+                    placeholder="Hand off to email"
+                    value={handoffEmail}
+                    onChange={(event) => setHandoffEmail(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="ml-2 underline"
+                    onClick={() => {
+                      startTransition(() => {
+                        void (async () => {
+                          try {
+                            const handed = await handoffProjectWorkItem(
+                              selectedProjectId,
+                              item.id,
+                              handoffEmail,
+                            );
+                            setWorkItems((current) =>
+                              current.map((entry) =>
+                                entry.id === item.id ? handed.workItem : entry,
+                              ),
+                            );
+                            setNotice('Work item handed off.');
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Handoff failed');
+                          }
+                        })();
+                      });
+                    }}
+                  >
+                    Hand off
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {selectedProjectId ? (
           <div className="space-y-2 rounded-xl border border-[color:rgba(20,32,27,0.12)] bg-white/70 p-4">

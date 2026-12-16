@@ -63,6 +63,14 @@ export const contextPlanRiskEnum = pgEnum('context_plan_risk', ['low', 'medium',
 
 export const actionDraftStatusEnum = pgEnum('action_draft_status', ['pending', 'written']);
 
+export const projectInvitationStatusEnum = pgEnum('project_invitation_status', [
+  'pending',
+  'accepted',
+  'revoked',
+]);
+
+export const workItemStatusEnum = pgEnum('work_item_status', ['open', 'done']);
+
 export type WorkspacePermissions = {
   shareContext: boolean;
   shareFiles: boolean;
@@ -475,6 +483,80 @@ export const actionDrafts = pgTable(
   ],
 );
 
+export const projectMemberships = pgTable(
+  'project_memberships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: membershipRoleEnum('role').notNull().default('member'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('project_memberships_project_user_uidx').on(table.projectId, table.userId),
+    index('project_memberships_user_id_idx').on(table.userId),
+  ],
+);
+
+export const projectInvitations = pgTable(
+  'project_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    status: projectInvitationStatusEnum('status').notNull().default('pending'),
+    invitedByUserId: uuid('invited_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    acceptedByUserId: uuid('accepted_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('project_invitations_project_id_idx').on(table.projectId),
+    index('project_invitations_email_idx').on(table.email),
+  ],
+);
+
+export const workItems = pgTable(
+  'work_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    details: text('details').notNull().default(''),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: workItemStatusEnum('status').notNull().default('open'),
+    ...timestamps,
+  },
+  (table) => [
+    index('work_items_project_id_idx').on(table.projectId),
+    index('work_items_owner_user_id_idx').on(table.ownerUserId),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -529,6 +611,9 @@ export const schema = {
   contextPlanSteps,
   actionApprovals,
   actionDrafts,
+  projectMemberships,
+  projectInvitations,
+  workItems,
   tasks,
   taskEvents,
   taskStatusEnum,
@@ -541,4 +626,6 @@ export const schema = {
   contextPlanStatusEnum,
   contextPlanRiskEnum,
   actionDraftStatusEnum,
+  projectInvitationStatusEnum,
+  workItemStatusEnum,
 };
