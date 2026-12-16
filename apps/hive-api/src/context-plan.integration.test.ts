@@ -70,7 +70,7 @@ describe.runIf(runIntegration)('context plan layer', () => {
     await (await appPromise).close();
   });
 
-  it('proposes a pack-bounded plan and stores nothing executable', async () => {
+  it('proposes a pack-bounded plan and writes one approved draft summary', async () => {
     appPromise = setup();
     const app = await appPromise;
     const suffix = Date.now();
@@ -214,6 +214,88 @@ describe.runIf(runIntegration)('context plan layer', () => {
     expect(stored.statusCode).toBe(200);
     expect((stored.json() as { id: string }).id).toBe(body.id);
 
+    const approved = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(approved.statusCode).toBe(200);
+    const approval = approved.json() as { approvalId: string; capability: string };
+    expect(approval.capability).toBe('draft_summary');
+
+    const drafted = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+      headers: authHeaders(alice.token),
+      payload: { approvalId: approval.approvalId },
+    });
+    expect(drafted.statusCode).toBe(200);
+    const draft = drafted.json() as { id: string; status: string; body: string };
+    expect(draft.status).toBe('written');
+    expect(draft.body).toContain('alpha body one');
+
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+          headers: authHeaders(alice.token),
+          payload: { approvalId: approval.approvalId },
+        })
+      ).statusCode,
+    ).toBe(409);
+
+    const fetched = await app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts/${draft.id}`,
+      headers: authHeaders(alice.token),
+    });
+    expect(fetched.statusCode).toBe(200);
+    expect((fetched.json() as { body: string }).body).toContain('alpha body one');
+
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+          headers: authHeaders(bob.token),
+          payload: { stepId: 'step-1' },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    const issuePlan = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/context/plan`,
+      headers: authHeaders(alice.token),
+      payload: {
+        question: 'Open an issue for the alpha body',
+        evidence: [
+          {
+            evidenceRef: {
+              contextItemId: evidence.evidenceRef.contextItemId,
+              scope: 'project_shared',
+              shareId: evidence.evidenceRef.shareId,
+            },
+          },
+        ],
+      },
+    });
+    expect(issuePlan.statusCode).toBe(200);
+    const issueBody = issuePlan.json() as { id: string; steps: Array<{ capability: string }> };
+    expect(issueBody.steps[0]?.capability).toBe('draft_issue');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${issueBody.id}/approvals`,
+          headers: authHeaders(alice.token),
+          payload: { stepId: 'step-1' },
+        })
+      ).statusCode,
+    ).toBe(400);
+
     expect(
       (
         await app.inject({
@@ -286,5 +368,13 @@ describe.runIf(runIntegration)('context plan layer', () => {
     expect(stickyBody.status).toBe('uncertain');
     expect(stickyBody.steps).toEqual([]);
     expect(stickyBody.goal).not.toContain('alpha body');
+
+    const blocked = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(blocked.statusCode).toBe(409);
   }, 180_000);
 });

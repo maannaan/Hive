@@ -2,6 +2,8 @@ import {
   AuthTokenResponseSchema,
   ContextActionResponseSchema,
   ContextAnswerResponseSchema,
+  ActionApprovalResponseSchema,
+  ActionDraftResponseSchema,
   ContextPlanResponseSchema,
   ContextPackResponseSchema,
   ContextQueryResponseSchema,
@@ -341,6 +343,28 @@ export async function planProjectContext(
     await apiFetch(`/api/v1/projects/${projectId}/context/plan`, {
       method: 'POST',
       body: JSON.stringify({ question, evidence }),
+    }),
+  );
+}
+
+export async function requestProjectDraftApproval(
+  projectId: string,
+  planId: string,
+  stepId: string,
+) {
+  return ActionApprovalResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/plans/${planId}/approvals`, {
+      method: 'POST',
+      body: JSON.stringify({ stepId }),
+    }),
+  );
+}
+
+export async function writeProjectDraft(projectId: string, planId: string, approvalId: string) {
+  return ActionDraftResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/plans/${planId}/drafts`, {
+      method: 'POST',
+      body: JSON.stringify({ approvalId }),
     }),
   );
 }

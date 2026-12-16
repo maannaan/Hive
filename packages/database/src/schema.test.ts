@@ -11,6 +11,8 @@ import {
   projectContextShares,
   contextPlans,
   contextPlanSteps,
+  actionApprovals,
+  actionDrafts,
   workspaceContextItems,
   workspaceCredentials,
   workspaceEnrollmentCodes,
@@ -34,6 +36,8 @@ describe('database schema', () => {
     expect(projectContextShares).toBeDefined();
     expect(contextPlans).toBeDefined();
     expect(contextPlanSteps).toBeDefined();
+    expect(actionApprovals).toBeDefined();
+    expect(actionDrafts).toBeDefined();
     expect(tasks).toBeDefined();
     expect(taskEvents).toBeDefined();
   });

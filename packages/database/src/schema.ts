@@ -61,6 +61,8 @@ export const contextPlanStatusEnum = pgEnum('context_plan_status', ['proposed', 
 
 export const contextPlanRiskEnum = pgEnum('context_plan_risk', ['low', 'medium', 'high']);
 
+export const actionDraftStatusEnum = pgEnum('action_draft_status', ['pending', 'written']);
+
 export type WorkspacePermissions = {
   shareContext: boolean;
   shareFiles: boolean;
@@ -424,6 +426,55 @@ export const contextPlanSteps = pgTable(
   ],
 );
 
+export const actionApprovals = pgTable(
+  'action_approvals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => contextPlans.id, { onDelete: 'cascade' }),
+    stepKey: text('step_key').notNull(),
+    capability: text('capability').notNull(),
+    requestedByUserId: uuid('requested_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    inputDigest: text('input_digest').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('action_approvals_plan_id_idx').on(table.planId),
+    index('action_approvals_project_id_idx').on(table.projectId),
+  ],
+);
+
+export const actionDrafts = pgTable(
+  'action_drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    approvalId: uuid('approval_id')
+      .notNull()
+      .references(() => actionApprovals.id, { onDelete: 'cascade' }),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => contextPlans.id, { onDelete: 'cascade' }),
+    stepKey: text('step_key').notNull(),
+    status: actionDraftStatusEnum('status').notNull(),
+    body: text('body').notNull().default(''),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('action_drafts_approval_id_uidx').on(table.approvalId),
+    index('action_drafts_plan_id_idx').on(table.planId),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -476,6 +527,8 @@ export const schema = {
   projectContextShares,
   contextPlans,
   contextPlanSteps,
+  actionApprovals,
+  actionDrafts,
   tasks,
   taskEvents,
   taskStatusEnum,
@@ -487,4 +540,5 @@ export const schema = {
   projectShareStatusEnum,
   contextPlanStatusEnum,
   contextPlanRiskEnum,
+  actionDraftStatusEnum,
 };

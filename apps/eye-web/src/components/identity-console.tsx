@@ -5,6 +5,8 @@ import type { WorkspacePermissions } from '@hive/contracts';
 import {
   answerProjectContext,
   planProjectContext,
+  requestProjectDraftApproval,
+  writeProjectDraft,
   assembleProjectContextPack,
   clearWorkspaceContext,
   createOrganization,
@@ -178,6 +180,11 @@ export function IdentityConsole() {
   >([]);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
+  const [planId, setPlanId] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<string | null>(null);
+  const [draftBody, setDraftBody] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftLoading, setDraftLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -903,7 +910,10 @@ export function IdentityConsole() {
                             projectEvidence,
                           );
                           setPlanStatus(result.status);
+                          setPlanId(result.id);
                           setPlanGoal(result.goal);
+                          setDraftStatus(null);
+                          setDraftBody(null);
                           setPlanSteps(
                             result.steps.map((step) => ({
                               stepId: step.stepId,
@@ -914,6 +924,7 @@ export function IdentityConsole() {
                           );
                         } catch (err) {
                           setPlanStatus(null);
+                          setPlanId(null);
                           setPlanGoal(null);
                           setPlanSteps([]);
                           setPlanError(err instanceof Error ? err.message : 'Plan failed');
@@ -938,9 +949,56 @@ export function IdentityConsole() {
                       {planSteps.map((step) => (
                         <li key={step.stepId}>
                           {step.capability}: {step.title}. Check: {step.acceptanceCheck}
+                          {step.capability === 'draft_summary' && planId ? (
+                            <button
+                              type="button"
+                              className="ml-2 underline"
+                              disabled={draftLoading}
+                              onClick={() => {
+                                if (!planId) return;
+                                setDraftLoading(true);
+                                setDraftError(null);
+                                startTransition(() => {
+                                  void (async () => {
+                                    try {
+                                      const approval = await requestProjectDraftApproval(
+                                        selectedProjectId,
+                                        planId,
+                                        step.stepId,
+                                      );
+                                      const draft = await writeProjectDraft(
+                                        selectedProjectId,
+                                        planId,
+                                        approval.approvalId,
+                                      );
+                                      setDraftStatus(draft.status);
+                                      setDraftBody(draft.body);
+                                    } catch (err) {
+                                      setDraftStatus(null);
+                                      setDraftBody(null);
+                                      setDraftError(
+                                        err instanceof Error ? err.message : 'Draft failed',
+                                      );
+                                    } finally {
+                                      setDraftLoading(false);
+                                    }
+                                  })();
+                                });
+                              }}
+                            >
+                              Approve and write draft
+                            </button>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
+                    {draftError ? <p className="text-red-700">{draftError}</p> : null}
+                    {draftBody ? (
+                      <div>
+                        <p className="text-[color:rgba(20,32,27,0.55)]">{draftStatus}</p>
+                        <p className="whitespace-pre-wrap break-words">{draftBody}</p>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

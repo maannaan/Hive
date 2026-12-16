@@ -50,6 +50,13 @@
       "when": 1797440294445,
       "tag": "0006_spooky_patch",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797440450661,
+      "tag": "0007_common_sugar_man",
+      "breakpoints": true
     }
   ]
 }

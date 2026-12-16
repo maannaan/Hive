@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { registerContextRoutes } from './routes/context.js';
 import { registerContextAnswerRoutes } from './routes/context-answer.js';
 import { registerContextPlanRoutes } from './routes/context-plan.js';
+import { registerContextDraftRoutes } from './routes/context-draft.js';
 import { registerContextAssembleRoutes } from './routes/context-assemble.js';
 import { registerContextQueryRoutes } from './routes/context-query.js';
 import { registerIdentityRoutes } from './routes/identity.js';
@@ -363,6 +364,9 @@ export async function buildApp(options: BuildAppOptions) {
   );
   await registerContextPlanRoutes(
     app as unknown as Parameters<typeof registerContextPlanRoutes>[0],
+  );
+  await registerContextDraftRoutes(
+    app as unknown as Parameters<typeof registerContextDraftRoutes>[0],
   );
 
   app.addHook('onClose', async () => {
