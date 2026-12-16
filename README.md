@@ -1,116 +1,186 @@
 # Hive
 
-Hive is an open-core platform for authorized, shared project context. Eye is the human client. People can work in separate workspaces while Hive keeps what may be shared, what was removed, and where a fact came from.
+**Authorized shared project context, with an answer that can name its source.**
 
-`main` is the stable line. Features are developed on branches and merge only after tests and review.
+[Contributing](CONTRIBUTING.md) · [Security](docs/security/launch-notes.md) · [Architecture](docs/architecture/system-overview.md) · [Issues](https://github.com/maannaan/Hive/issues) · [License](LICENSE)
 
-This release can connect a workspace, share context into a project, query evidence, assemble a bounded pack, and answer a question from that pack alone. It does not run agents, plan unattended work, or execute changes.
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Release](https://img.shields.io/github/v/release/maannaan/Hive?label=release)](https://github.com/maannaan/Hive/releases/latest)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-38d591)](CONTRIBUTING.md)
 
-## What works today
+Hive keeps project context permissioned. People work in their own workspaces. A connector publishes files only after a preview and an approval. A project sees an item only while that workspace has shared it. Eye, the human client, asks Hive for evidence, a bounded pack, and a cited answer. It never opens the database.
 
-- Register a user, organization, project, and workspace.
-- Enroll a local connector, preview a sync, approve it, and revoke or disconnect it.
-- Share workspace context into a project, and remove a share without auto-restoring it.
-- Search eligible context, return typed evidence, and assemble a bounded pack.
-- Ask a question. The answer uses only the pack assembly already authorized. With no model configured, Hive returns matching excerpts and says so.
+`v0.1.0` is the first stable release. It is Shared Project Intelligence: provenance and a pack-bounded answer, before agents or unattended execution.
 
-## What this release does not do
+## Why
 
-- Autonomous agents or unattended execution
-- A planner or capability marketplace
-- A graph database, embeddings, or a second retrieval path
-- Team invitations beyond organization membership
+Shared project knowledge usually lives in a chat transcript or a folder someone copied. Neither of those can tell you who may still see a file after it was removed from the project, or which sentence an answer came from.
 
-The product direction is in [docs/product/hive-eye-detailed-development-blueprint.html](docs/product/hive-eye-detailed-development-blueprint.html). Security boundaries for this release are in [docs/security/launch-notes.md](docs/security/launch-notes.md).
+Hive stores that boundary in the product:
 
-## Stack
+- Workspace context stays with the organization that captured it.
+- Project sharing is explicit, and a sticky removal stays removed.
+- Search returns typed evidence. Assembly builds a bounded pack. The answer may use only that pack.
 
-- TypeScript (strict), Node.js 24, pnpm workspaces, Turborepo
-- Fastify + Zod + OpenAPI
-- PostgreSQL + Drizzle ORM/migrations
-- Temporal (durable workflows)
-- Next.js + React + Tailwind (Eye)
+## Features
 
-## Repository layout
+### Identity and enrollment
 
-```text
-apps/
-  hive-api/       HTTP API (no secrets exposed to Eye)
-  hive-worker/    Temporal worker process
-  eye-web/        Eye UI (API + contracts only)
-  hive-connector/ Local workspace connector
-packages/
-  domain/         Core types and invariants
-  contracts/      Shared Zod API schemas
-  database/       Drizzle schema, client, migrations
-  config/         Validated environment configuration
-  observability/  Logging and correlation IDs
-infrastructure/docker/   PostgreSQL + Temporal Compose
-docs/                    Architecture, product blueprint, setup
+Register a user, an organization, a project, and a workspace. A workspace enrolls a local connector with a one-time code.
+
+### Connector capture
+
+The connector previews a sync, waits for approval, then publishes. You can revoke the credential or disconnect the workspace. Document bodies are shared only when the workspace allows it.
+
+### Project shares
+
+A workspace can opt context into a project. Removing a share hides that item from project discovery, project assembly, and project answers. It does not silently return on the next sync.
+
+### Evidence and packs
+
+Lexical search returns eligible context as evidence. Assembly turns up to ten of those references into a pack, with a fixed character budget and no silent truncation. Every read checks membership again. An evidence id is not a capability.
+
+### Cited answers
+
+Ask a question about the current evidence list. Hive assembles the pack, then answers from the included items only.
+
+- A supported claim names an included item, and its text appears in that item.
+- A claim that names anything else is dropped.
+- An empty pack returns uncertainty.
+- With no model configured, Hive returns matching excerpts and marks the result `no_model_configured`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  connector[Local connector] --> items[Workspace context]
+  items --> shares[Project shares]
+  shares --> query[Evidence query]
+  query --> assemble[Context pack]
+  assemble --> answer[Cited answer]
+  answer --> eye[Eye]
 ```
 
-## License
+| Piece                | Where                                   | Role                                                                |
+| -------------------- | --------------------------------------- | ------------------------------------------------------------------- |
+| Eye                  | `apps/eye-web`                          | Next.js client. Calls the Hive API only.                            |
+| API                  | `apps/hive-api`                         | Identity, shares, retrieval, assembly, and answers.                 |
+| Connector            | `apps/hive-connector`                   | Local, read-only capture after enrollment.                          |
+| Worker               | `apps/hive-worker`                      | Temporal worker for durable tasks.                                  |
+| Domain and contracts | `packages/domain`, `packages/contracts` | Invariants and the Zod API shared by Hive and Eye.                  |
+| Database             | `packages/database`                     | PostgreSQL schema and migrations. Eye does not import this package. |
 
-Apache License 2.0. See [LICENSE](LICENSE).
+## Status
 
-## Prerequisites
+| Capability                                      | `v0.1.0` |
+| ----------------------------------------------- | -------- |
+| Users, organizations, projects, workspaces      | Shipped  |
+| Connector preview, approval, revoke, disconnect | Shipped  |
+| Project shares and sticky removal               | Shipped  |
+| Lexical retrieval and typed evidence            | Shipped  |
+| Bounded context packs                           | Shipped  |
+| Cited answers from an authorized pack           | Shipped  |
+| Planner and capability registry                 | Later    |
+| Unattended execution                            | Later    |
+| Team invitations beyond organization membership | Later    |
+| Embeddings or a graph database                  | Later    |
 
-- Node.js 24 (`nvm use` reads `.nvmrc`)
-- pnpm 9
-- Docker Desktop / Docker Compose
+Product direction: [blueprint](docs/product/hive-eye-detailed-development-blueprint.html). Authorization limits for this release: [launch notes](docs/security/launch-notes.md).
 
 ## Quick start
 
+Requirements: Node.js 24, pnpm 9, and Docker.
+
 ```bash
+git clone https://github.com/maannaan/Hive.git
+cd Hive
 cp .env.example .env
 pnpm install
 pnpm infra:up
 pnpm db:migrate
+```
+
+Start the three processes in separate terminals:
+
+```bash
 pnpm --filter @hive/hive-api start
 pnpm --filter @hive/hive-worker start
 pnpm --filter @hive/eye-web dev
 ```
 
-- API: http://localhost:3010 (`/health`, `/ready`, `/docs`)
-- Eye: http://localhost:3000
-- Temporal UI: http://localhost:8080
+| Surface                  | URL                                                  |
+| ------------------------ | ---------------------------------------------------- |
+| Eye                      | http://localhost:3000                                |
+| API, health, and OpenAPI | http://localhost:3010 (`/health`, `/ready`, `/docs`) |
+| Temporal UI              | http://localhost:8080                                |
 
-Optional cited-answer model settings are documented in `.env.example`. Leave them unset to use excerpt answers.
+In Eye, register, create an organization and a project, then register a workspace. Copy the enrollment code when it appears. It is shown once.
 
-## Scripts
+```bash
+pnpm --filter @hive/hive-connector build
+pnpm --filter @hive/hive-connector start -- enroll <enrollmentCode>
+pnpm --filter @hive/hive-connector start -- connect --root /path/to/workspace
+pnpm --filter @hive/hive-connector start -- preview
+pnpm --filter @hive/hive-connector start -- sync --approve
+```
 
-| Script                         | Purpose                               |
-| ------------------------------ | ------------------------------------- |
-| `pnpm dev`                     | Run package/app `dev` tasks via Turbo |
-| `pnpm build`                   | Production builds                     |
-| `pnpm test`                    | Unit tests                            |
-| `pnpm typecheck`               | Strict TypeScript checks              |
-| `pnpm lint`                    | ESLint                                |
-| `pnpm format`                  | Prettier write                        |
-| `pnpm infra:up` / `infra:down` | Local Postgres + Temporal             |
-| `pnpm db:migrate`              | Apply Drizzle migrations              |
-| `pnpm db:generate`             | Generate migrations from schema       |
+Turn on `shareFiles` and `shareToProject` for that workspace before expecting document text in the project. Then query evidence in Eye and use **Ask Hive**. Leave the optional model variables in `.env.example` unset to stay on excerpt answers.
 
-Integration tests (Postgres required):
+Full local setup: [docs/development/local-setup.md](docs/development/local-setup.md).
+
+## Development
+
+`main` is the stable line. Feature work starts from `main` on its own branch and merges after tests and review. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+| Script                              | Purpose                             |
+| ----------------------------------- | ----------------------------------- |
+| `pnpm dev`                          | Run package and app dev tasks       |
+| `pnpm build`                        | Production builds                   |
+| `pnpm test`                         | Unit tests                          |
+| `pnpm typecheck`                    | Strict TypeScript                   |
+| `pnpm lint`                         | ESLint                              |
+| `pnpm format`                       | Prettier                            |
+| `pnpm infra:up` / `pnpm infra:down` | Local Postgres and Temporal         |
+| `pnpm db:migrate`                   | Apply Drizzle migrations            |
+| `pnpm db:generate`                  | Generate migrations from the schema |
+
+Integration tests need Postgres:
 
 ```bash
 set -a && source .env && set +a
 HIVE_INTEGRATION=1 pnpm --filter @hive/hive-api test
 ```
 
-## Security notes
+The worker must be running for the Temporal workflow test to reach completion.
 
-- Eye never receives database credentials and must not import `@hive/database`.
-- Secrets stay in environment variables (see `.env.example`).
-- Evidence and share ids are references. Every read is authorized again.
-- Authorization stays outside any model. A model, when configured, sees only the already assembled pack.
-- See [docs/security/launch-notes.md](docs/security/launch-notes.md).
+```text
+apps/
+  hive-api/          HTTP API
+  hive-worker/       Temporal worker
+  eye-web/           Eye
+  hive-connector/    Local connector
+packages/
+  domain/            Types and invariants
+  contracts/         Shared Zod schemas
+  database/          Drizzle schema, client, migrations
+  config/            Validated environment
+  observability/     Logging and correlation ids
+infrastructure/docker/   Postgres and Temporal
+docs/                    Architecture, product blueprint, setup
+```
 
-## Documentation
+## Security
 
-- [Local setup](docs/development/local-setup.md)
-- [Launch security notes](docs/security/launch-notes.md)
-- [System overview](docs/architecture/system-overview.md)
-- [Repository structure](docs/architecture/repository-structure.md)
-- [ADR-0001 Monorepo](docs/decisions/ADR-0001-monorepo-architecture.md)
-- [ADR-0002 Temporal](docs/decisions/ADR-0002-durable-workflow-engine.md)
+- Eye receives no database credentials.
+- Secrets stay in environment variables. See `.env.example`.
+- Question text, answers, claims, and pack bodies are redacted in logs.
+- A configured model sees the question and the included pack items. It does not receive a database handle or a share id to resolve.
+- Sticky removal from a project does not revoke workspace-local reads for an organization member. That limit is documented in the [launch notes](docs/security/launch-notes.md).
+
+Report a vulnerability through [GitHub security advisories](https://github.com/maannaan/Hive/security/advisories/new). Do not include exploit detail in a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE).
