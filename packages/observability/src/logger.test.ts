@@ -45,6 +45,9 @@ describe('observability', () => {
       logger.info({
         expectedContentHash: 'hash-secret-1234567890',
         evidence: [{ evidenceRef: { contextItemId: 'abc' } }],
+        question: 'secret question about the pack',
+        answer: 'secret answer excerpt',
+        claims: [{ text: 'secret claim text' }],
       });
       (logger as { flush?: () => void }).flush?.();
     } finally {
@@ -55,5 +58,8 @@ describe('observability', () => {
     expect(output).toContain('[REDACTED]');
     expect(output).not.toContain('hash-secret-1234567890');
     expect(output).not.toContain('"contextItemId":"abc"');
+    expect(output).not.toContain('secret question about the pack');
+    expect(output).not.toContain('secret answer excerpt');
+    expect(output).not.toContain('secret claim text');
   });
 });

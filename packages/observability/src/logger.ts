@@ -32,6 +32,9 @@ const SENSITIVE_KEYS = [
   'normalizedQuery',
   'expectedContentHash',
   'evidence',
+  'question',
+  'answer',
+  'claims',
 ] as const;
 
 /** Redact sensitive query params embedded in request URLs (pino key redaction cannot). */

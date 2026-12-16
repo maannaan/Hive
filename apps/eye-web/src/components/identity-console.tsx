@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import type { WorkspacePermissions } from '@hive/contracts';
 import {
+  answerProjectContext,
   assembleProjectContextPack,
   clearWorkspaceContext,
   createOrganization,
@@ -161,6 +162,14 @@ export function IdentityConsole() {
   const [packOmitted, setPackOmitted] = useState<Array<{ reason: string }>>([]);
   const [packError, setPackError] = useState<string | null>(null);
   const [packLoading, setPackLoading] = useState(false);
+  const [answerQuestion, setAnswerQuestion] = useState('');
+  const [answerStatus, setAnswerStatus] = useState<string | null>(null);
+  const [answerText, setAnswerText] = useState<string | null>(null);
+  const [answerClaims, setAnswerClaims] = useState<
+    Array<{ status: string; contextItemId?: string | undefined; text: string }>
+  >([]);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [answerLoading, setAnswerLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -759,6 +768,94 @@ export function IdentityConsole() {
                   Omitted {packOmitted.length}: {packOmitted.map((o) => o.reason).join(', ')}
                 </p>
               ) : null}
+              <div className="mt-3 space-y-2 border-t border-[color:rgba(20,32,27,0.08)] pt-3">
+                <h5 className="text-sm font-medium text-[color:var(--hive-forest)]">
+                  Ask from authorized evidence
+                </h5>
+                <p className="text-xs text-[color:rgba(20,32,27,0.65)]">
+                  The answer uses only the current evidence list after Hive re-checks access. With
+                  no model configured, Hive returns matching excerpts.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    className="min-w-[12rem] flex-1 rounded border px-2 py-1 text-sm"
+                    placeholder="Question about the evidence"
+                    value={answerQuestion}
+                    onChange={(event) => setAnswerQuestion(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="rounded border px-2 py-1 text-xs"
+                    disabled={answerLoading || evidenceItems.length === 0 || !answerQuestion.trim()}
+                    onClick={() => {
+                      setAnswerLoading(true);
+                      setAnswerError(null);
+                      startTransition(() => {
+                        void (async () => {
+                          try {
+                            const projectEvidence = evidenceItems
+                              .filter(
+                                (item) =>
+                                  item.evidenceRef.scope === 'project_shared' &&
+                                  typeof item.evidenceRef.shareId === 'string',
+                              )
+                              .slice(0, 10)
+                              .map((item) => ({
+                                evidenceRef: {
+                                  contextItemId: item.evidenceRef.contextItemId,
+                                  scope: 'project_shared' as const,
+                                  shareId: item.evidenceRef.shareId!,
+                                },
+                                expectedContentHash: item.provenance.contentHash,
+                              }));
+                            const result = await answerProjectContext(
+                              selectedProjectId,
+                              answerQuestion,
+                              projectEvidence,
+                            );
+                            setAnswerStatus(result.status);
+                            setAnswerText(result.answer);
+                            setAnswerClaims(result.claims);
+                          } catch (err) {
+                            setAnswerStatus(null);
+                            setAnswerText(null);
+                            setAnswerClaims([]);
+                            setAnswerError(err instanceof Error ? err.message : 'Answer failed');
+                          } finally {
+                            setAnswerLoading(false);
+                          }
+                        })();
+                      });
+                    }}
+                  >
+                    Ask Hive
+                  </button>
+                </div>
+                {answerLoading ? (
+                  <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Answering…</p>
+                ) : null}
+                {answerError ? <p className="text-xs text-red-700">{answerError}</p> : null}
+                {answerText ? (
+                  <div className="space-y-1 text-xs">
+                    <p className="text-[color:rgba(20,32,27,0.55)]">{answerStatus}</p>
+                    <p className="whitespace-pre-wrap break-words">{answerText}</p>
+                    <ul className="space-y-1">
+                      {answerClaims.map((claim, index) => {
+                        const source = evidenceItems.find(
+                          (item) => item.evidenceRef.contextItemId === claim.contextItemId,
+                        );
+                        return (
+                          <li key={`${claim.contextItemId ?? 'claim'}-${index}`}>
+                            {claim.status}
+                            {source?.title ? ` · ${source.title}` : ''}
+                            {claim.status === 'supported' ? `: ${claim.text}` : ''}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         ) : null}

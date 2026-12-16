@@ -14,6 +14,8 @@ const SharedEnvSchema = z.object({
 export const ApiConfigSchema = SharedEnvSchema.extend({
   HIVE_API_HOST: z.string().default('0.0.0.0'),
   HIVE_API_PORT: z.coerce.number().int().positive().default(3010),
+  HIVE_ANSWER_MODEL_URL: z.string().url().optional(),
+  HIVE_ANSWER_MODEL_API_KEY: z.string().min(1).optional(),
 });
 
 export type ApiConfig = z.infer<typeof ApiConfigSchema>;
@@ -43,7 +45,10 @@ function readEnv(source: NodeJS.ProcessEnv = process.env): Record<string, string
 }
 
 export function loadApiConfig(source: NodeJS.ProcessEnv = process.env): ApiConfig {
-  return ApiConfigSchema.parse(readEnv(source));
+  const env = readEnv(source);
+  if (env.HIVE_ANSWER_MODEL_URL === '') delete env.HIVE_ANSWER_MODEL_URL;
+  if (env.HIVE_ANSWER_MODEL_API_KEY === '') delete env.HIVE_ANSWER_MODEL_API_KEY;
+  return ApiConfigSchema.parse(env);
 }
 
 export function loadWorkerConfig(source: NodeJS.ProcessEnv = process.env): WorkerConfig {

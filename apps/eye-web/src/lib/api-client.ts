@@ -1,6 +1,7 @@
 import {
   AuthTokenResponseSchema,
   ContextActionResponseSchema,
+  ContextAnswerResponseSchema,
   ContextPackResponseSchema,
   ContextQueryResponseSchema,
   ContextSearchResponseSchema,
@@ -307,6 +308,22 @@ export async function assembleProjectContextPack(
     await apiFetch(`/api/v1/projects/${projectId}/context/assemble`, {
       method: 'POST',
       body: JSON.stringify({ evidence }),
+    }),
+  );
+}
+
+export async function answerProjectContext(
+  projectId: string,
+  question: string,
+  evidence: Array<{
+    evidenceRef: { contextItemId: string; scope: 'project_shared'; shareId: string };
+    expectedContentHash?: string;
+  }>,
+) {
+  return ContextAnswerResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/context/answer`, {
+      method: 'POST',
+      body: JSON.stringify({ question, evidence }),
     }),
   );
 }
