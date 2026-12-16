@@ -28,4 +28,32 @@ describe('observability', () => {
     ).toBe('/api/v1/projects/x/context/search?q=%5BREDACTED%5D&limit=20&offset=0');
     expect(redactSensitiveQueryParams('/health')).toBe('/health');
   });
+
+  it('redacts assemble payload fields in logs', () => {
+    const writes: string[] = [];
+    const originalWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: unknown, ...args: unknown[]) => {
+      writes.push(String(chunk));
+      if (typeof args[args.length - 1] === 'function') {
+        (args[args.length - 1] as () => void)();
+      }
+      return true;
+    }) as typeof process.stdout.write;
+
+    try {
+      const logger = createLogger({ service: 'test', level: 'info' });
+      logger.info({
+        expectedContentHash: 'hash-secret-1234567890',
+        evidence: [{ evidenceRef: { contextItemId: 'abc' } }],
+      });
+      (logger as { flush?: () => void }).flush?.();
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+
+    const output = writes.join('');
+    expect(output).toContain('[REDACTED]');
+    expect(output).not.toContain('hash-secret-1234567890');
+    expect(output).not.toContain('"contextItemId":"abc"');
+  });
 });

@@ -1,6 +1,7 @@
 import {
   AuthTokenResponseSchema,
   ContextActionResponseSchema,
+  ContextPackResponseSchema,
   ContextQueryResponseSchema,
   ContextSearchResponseSchema,
   CreateOrganizationResponseSchema,
@@ -291,6 +292,36 @@ export async function queryWorkspaceContextEvidence(
         offset: options.offset ?? 0,
         ...(options.itemType ? { filters: { itemType: options.itemType } } : {}),
       }),
+    }),
+  );
+}
+
+export async function assembleProjectContextPack(
+  projectId: string,
+  evidence: Array<{
+    evidenceRef: { contextItemId: string; scope: 'project_shared'; shareId: string };
+    expectedContentHash?: string;
+  }>,
+) {
+  return ContextPackResponseSchema.parse(
+    await apiFetch(`/api/v1/projects/${projectId}/context/assemble`, {
+      method: 'POST',
+      body: JSON.stringify({ evidence }),
+    }),
+  );
+}
+
+export async function assembleWorkspaceContextPack(
+  workspaceId: string,
+  evidence: Array<{
+    evidenceRef: { contextItemId: string; scope: 'workspace_local' };
+    expectedContentHash?: string;
+  }>,
+) {
+  return ContextPackResponseSchema.parse(
+    await apiFetch(`/api/v1/workspaces/${workspaceId}/context/assemble`, {
+      method: 'POST',
+      body: JSON.stringify({ evidence }),
     }),
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import type { WorkspacePermissions } from '@hive/contracts';
 import {
+  assembleProjectContextPack,
   clearWorkspaceContext,
   createOrganization,
   createProject,
@@ -154,6 +155,12 @@ export function IdentityConsole() {
   const [evidenceTotal, setEvidenceTotal] = useState<number | null>(null);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [packIncluded, setPackIncluded] = useState<
+    Array<{ title: string | null; contentText: string; contentChars: number; reason?: string }>
+  >([]);
+  const [packOmitted, setPackOmitted] = useState<Array<{ reason: string }>>([]);
+  const [packError, setPackError] = useState<string | null>(null);
+  const [packLoading, setPackLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
   async function refreshContext(workspaceId: string) {
@@ -672,6 +679,84 @@ export function IdentityConsole() {
               {evidenceTotal !== null && evidenceItems.length > 0 ? (
                 <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
                   Showing {evidenceItems.length} of {evidenceTotal} (bounded window)
+                </p>
+              ) : null}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="rounded border px-2 py-1 text-xs"
+                  disabled={packLoading || evidenceItems.length === 0}
+                  onClick={() => {
+                    setPackLoading(true);
+                    setPackError(null);
+                    startTransition(() => {
+                      void (async () => {
+                        try {
+                          const projectEvidence = evidenceItems
+                            .filter(
+                              (item) =>
+                                item.evidenceRef.scope === 'project_shared' &&
+                                typeof item.evidenceRef.shareId === 'string',
+                            )
+                            .slice(0, 10)
+                            .map((item) => ({
+                              evidenceRef: {
+                                contextItemId: item.evidenceRef.contextItemId,
+                                scope: 'project_shared' as const,
+                                shareId: item.evidenceRef.shareId!,
+                              },
+                              expectedContentHash: item.provenance.contentHash,
+                            }));
+                          const result = await assembleProjectContextPack(
+                            selectedProjectId,
+                            projectEvidence,
+                          );
+                          setPackIncluded(
+                            result.included.map((item) => ({
+                              title: item.title,
+                              contentText: item.contentText,
+                              contentChars: item.contentChars,
+                            })),
+                          );
+                          setPackOmitted(result.omitted.map((item) => ({ reason: item.reason })));
+                        } catch (err) {
+                          setPackIncluded([]);
+                          setPackOmitted([]);
+                          setPackError(err instanceof Error ? err.message : 'Assemble failed');
+                        } finally {
+                          setPackLoading(false);
+                        }
+                      })();
+                    });
+                  }}
+                >
+                  Assemble context pack
+                </button>
+              </div>
+              {packLoading ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">Assembling…</p>
+              ) : null}
+              {packError ? <p className="text-xs text-red-700">{packError}</p> : null}
+              {packIncluded.length > 0 ? (
+                <ul className="space-y-2 text-xs">
+                  {packIncluded.map((item, index) => (
+                    <li
+                      key={`${item.title ?? 'item'}-${index}`}
+                      className="rounded border border-[color:rgba(20,32,27,0.08)] px-2 py-1"
+                    >
+                      <p className="font-medium">
+                        {item.title ?? 'item'} · {item.contentChars} chars
+                      </p>
+                      <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-[color:rgba(20,32,27,0.8)]">
+                        {item.contentText}
+                      </pre>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {packOmitted.length > 0 ? (
+                <p className="text-xs text-[color:rgba(20,32,27,0.55)]">
+                  Omitted {packOmitted.length}: {packOmitted.map((o) => o.reason).join(', ')}
                 </p>
               ) : null}
             </div>
