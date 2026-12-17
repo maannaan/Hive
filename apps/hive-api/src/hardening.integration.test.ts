@@ -349,8 +349,48 @@ describe.runIf(runIntegration)('phase 9 beta hardening', () => {
     );
     expect(non2xx.status).toBe('no_model_configured');
     expect(non2xx.claims.length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
 
-    // 2. Revoked workspace credential is rejected on the next sync call.
+    // 2. Second use of the same approval returns 409 after atomic claim.
+    // This has to run while the share is still active. Revoking the workspace
+    // marks that share stale, and a later plan then has no step to approve.
+    const planRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${alice.projectId}/context/plan`,
+      headers: authHeaders(alice.token),
+      payload: { question: 'Summarize beta drill', evidence },
+    });
+    expect(planRes.statusCode).toBe(200);
+    const plan = planRes.json() as { id: string; status: string; steps: Array<{ stepId: string }> };
+    expect(plan.status).toBe('proposed');
+    expect(plan.steps[0]?.stepId).toBe('step-1');
+
+    const appRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${alice.projectId}/plans/${plan.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(appRes.statusCode).toBe(200);
+    const approvalId = (appRes.json() as { approvalId: string }).approvalId;
+
+    const firstWrite = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${alice.projectId}/plans/${plan.id}/drafts`,
+      headers: authHeaders(alice.token),
+      payload: { approvalId },
+    });
+    expect(firstWrite.statusCode).toBe(200);
+
+    const secondWrite = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${alice.projectId}/plans/${plan.id}/drafts`,
+      headers: authHeaders(alice.token),
+      payload: { approvalId },
+    });
+    expect(secondWrite.statusCode).toBe(409);
+
+    // 3. Revoked workspace credential is rejected on the next sync call.
     const revokeWs = await app.inject({
       method: 'POST',
       url: `/api/v1/workspaces/${alice.workspaceId}/revoke`,
@@ -370,40 +410,5 @@ describe.runIf(runIntegration)('phase 9 beta hardening', () => {
       },
     });
     expect([401, 403]).toContain(rejectedPreview.statusCode);
-
-    // 3. Second use of the same approval returns 409 after atomic claim.
-    const planRes = await app.inject({
-      method: 'POST',
-      url: `/api/v1/projects/${alice.projectId}/context/plan`,
-      headers: authHeaders(alice.token),
-      payload: { question: 'Summarize beta drill', evidence },
-    });
-    expect(planRes.statusCode).toBe(200);
-    const planId = (planRes.json() as { id: string }).id;
-
-    const appRes = await app.inject({
-      method: 'POST',
-      url: `/api/v1/projects/${alice.projectId}/plans/${planId}/approvals`,
-      headers: authHeaders(alice.token),
-      payload: { stepId: 'step-1' },
-    });
-    expect(appRes.statusCode).toBe(200);
-    const approvalId = (appRes.json() as { approvalId: string }).approvalId;
-
-    const firstWrite = await app.inject({
-      method: 'POST',
-      url: `/api/v1/projects/${alice.projectId}/plans/${planId}/drafts`,
-      headers: authHeaders(alice.token),
-      payload: { approvalId },
-    });
-    expect(firstWrite.statusCode).toBe(200);
-
-    const secondWrite = await app.inject({
-      method: 'POST',
-      url: `/api/v1/projects/${alice.projectId}/plans/${planId}/drafts`,
-      headers: authHeaders(alice.token),
-      payload: { approvalId },
-    });
-    expect(secondWrite.statusCode).toBe(409);
   }, 60_000);
 });
