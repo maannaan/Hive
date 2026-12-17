@@ -4,6 +4,7 @@
 
 [Contributing](CONTRIBUTING.md) · [Security](docs/security/launch-notes.md) · [Architecture](docs/architecture/system-overview.md) · [Issues](https://github.com/maannaan/Hive/issues) · [License](LICENSE)
 
+[![CI](https://github.com/maannaan/Hive/actions/workflows/ci.yml/badge.svg)](https://github.com/maannaan/Hive/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -12,7 +13,7 @@
 
 Hive keeps project context permissioned. People work in their own workspaces. A connector publishes files only after a preview and an approval. A project sees an item only while that workspace has shared it. Eye, the human client, asks Hive for evidence, a bounded pack, and a cited answer. It never opens the database.
 
-`v0.1.0` is the first stable release. It is Shared Project Intelligence: provenance and a pack-bounded answer, before agents or unattended execution.
+`v0.1.0` is the first stable release: provenance and a pack-bounded answer, before unattended execution. The planner, one approved draft, project invitations, and Postgres dependency edges are in this tree.
 
 ## Why
 
@@ -51,6 +52,10 @@ Ask a question about the current evidence list. Hive assembles the pack, then an
 - An empty pack returns uncertainty.
 - With no model configured, Hive returns matching excerpts and marks the result `no_model_configured`.
 
+### Plans, one draft, and the team
+
+A plan is stored for review. Nothing in the planner runs. One capability, `draft_summary`, can write a draft after a single-use approval that expires. Project invitations, activity, and handoff stay inside that project. Dependency edges are exact path mentions in Postgres, checked again against the caller's current shares.
+
 ## How it works
 
 ```mermaid
@@ -74,22 +79,36 @@ flowchart LR
 
 ## Status
 
-| Capability                                      | `v0.1.0` |
-| ----------------------------------------------- | -------- |
-| Users, organizations, projects, workspaces      | Shipped  |
-| Connector preview, approval, revoke, disconnect | Shipped  |
-| Project shares and sticky removal               | Shipped  |
-| Lexical retrieval and typed evidence            | Shipped  |
-| Bounded context packs                           | Shipped  |
-| Cited answers from an authorized pack           | Shipped  |
-| Planner and capability registry (review only)   | Shipped  |
-| Approved draft summary (one use, expires)       | Shipped  |
-| Project invitations, activity, and handoff      | Shipped  |
-| Postgres dependency edges                       | Shipped  |
-| Unattended execution                            | Later    |
-| Embeddings or a graph database                  | Later    |
+| Capability                                      | Status  |
+| ----------------------------------------------- | ------- |
+| Users, organizations, projects, workspaces      | Shipped |
+| Connector preview, approval, revoke, disconnect | Shipped |
+| Project shares and sticky removal               | Shipped |
+| Lexical retrieval and typed evidence            | Shipped |
+| Bounded context packs                           | Shipped |
+| Cited answers from an authorized pack           | Shipped |
+| Planner and capability registry (review only)   | Shipped |
+| Approved draft summary (one use, expires)       | Shipped |
+| Project invitations, activity, and handoff      | Shipped |
+| Postgres dependency edges                       | Shipped |
+| Unattended execution                            | Later   |
+| Embeddings or a graph database                  | Later   |
 
 Product direction: [blueprint](docs/product/hive-eye-detailed-development-blueprint.html). Authorization limits for this release: [launch notes](docs/security/launch-notes.md).
+
+## Checks
+
+Every pull request and every push to `main` runs [CI](https://github.com/maannaan/Hive/actions/workflows/ci.yml). The lanes match the tests in this repository. They are not a desktop smoke matrix.
+
+| Lane              | What it proves                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| preflight         | Lint and formatting                                                                                     |
+| typecheck + build | Strict TypeScript, then production builds                                                               |
+| unit tests        | Domain rules, contracts, connector scans, and API unit tests                                            |
+| integration       | Identity, shares, retrieval, packs, answers, plans, drafts, team, and dependency edges against Postgres |
+| CI                | The four lanes above all passed                                                                         |
+
+The Temporal workflow test still runs locally, with Postgres and `hive-worker` up. CI does not start that worker yet. Prompt-injection tests, failure drills, and a worker lane belong with beta hardening, when those tests exist.
 
 ## Quick start
 

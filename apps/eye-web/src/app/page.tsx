@@ -1,22 +1,32 @@
 import { ConnectionStatus } from '../components/connection-status';
-import { IdentityConsole } from '../components/identity-console';
+import { HiveFront } from '../components/hive-front';
+import { HiveMark } from '../components/hive-mark';
 
 export default function HomePage() {
   return (
-    <div className="space-y-10">
-      <section className="max-w-2xl">
-        <p className="text-sm uppercase tracking-[0.22em] text-[color:var(--hive-honey)]">Hive</p>
-        <h2 className="mt-3 text-5xl leading-tight text-[color:var(--hive-forest)]">
-          Organizations, projects, and trusted workspaces.
-        </h2>
-        <p className="mt-4 text-lg text-[color:rgba(20,32,27,0.78)]">
-          Milestone 1 establishes ownership and enrollment boundaries before shared context is
-          collected. Eye talks only to the Hive API.
-        </p>
+    <div className="hive-front">
+      <header className="hive-front-bar">
+        <a href="/" className="hive-brand">
+          <HiveMark />
+          <span>Hive</span>
+        </a>
+        <nav className="hive-front-nav">
+          <a href="#loop">Loop</a>
+          <a href="/console" className="hive-enter">
+            Enter console
+          </a>
+        </nav>
+        <ConnectionStatus variant="dot" />
+      </header>
+      <HiveFront />
+      <section className="hive-door">
+        <HiveMark className="hive-logo hive-logo-lg" />
+        <h2>The console is the other door.</h2>
+        <p>Sign in there to open organizations, projects, and the authorized pack.</p>
+        <a href="/console" className="hive-enter hive-enter-lg">
+          Enter console
+        </a>
       </section>
-
-      <ConnectionStatus />
-      <IdentityConsole />
     </div>
   );
 }
