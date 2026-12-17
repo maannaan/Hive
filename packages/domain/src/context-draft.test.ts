@@ -12,10 +12,13 @@ describe('context drafts', () => {
     expect(() => assertExecutableDraftCapability('draft_issue')).toThrow(DomainError);
   });
 
-  it('rejects a used or expired approval', () => {
+  it('rejects a used, revoked, or expired approval', () => {
     const now = new Date('2026-12-16T12:00:00.000Z');
     expect(
-      approvalUsability({ expiresAt: new Date('2026-12-16T12:10:00.000Z'), usedAt: null }, now),
+      approvalUsability(
+        { expiresAt: new Date('2026-12-16T12:10:00.000Z'), usedAt: null, revokedAt: null },
+        now,
+      ),
     ).toBe('ok');
     expect(
       approvalUsability({ expiresAt: new Date('2026-12-16T11:00:00.000Z'), usedAt: null }, now),
@@ -29,6 +32,16 @@ describe('context drafts', () => {
         now,
       ),
     ).toBe('used');
+    expect(
+      approvalUsability(
+        {
+          expiresAt: new Date('2026-12-16T12:10:00.000Z'),
+          usedAt: null,
+          revokedAt: new Date('2026-12-16T11:55:00.000Z'),
+        },
+        now,
+      ),
+    ).toBe('revoked');
   });
 
   it('copies only the cited excerpts into the draft', () => {

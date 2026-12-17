@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '@hive/database';
 import {
   actionApprovals,
@@ -251,9 +251,10 @@ async function writeDraftForApproval(
     throw new DomainError('FORBIDDEN', 'This approval belongs to another person');
   }
   const usability = approvalUsability(
-    { expiresAt: approval.expiresAt, usedAt: approval.usedAt },
+    { expiresAt: approval.expiresAt, usedAt: approval.usedAt, revokedAt: approval.revokedAt },
     new Date(),
   );
+  if (usability === 'revoked') throw new DomainError('CONFLICT', 'Approval was revoked');
   if (usability === 'used') throw new DomainError('CONFLICT', 'Approval was already used');
   if (usability === 'expired') throw new DomainError('CONFLICT', 'Approval has expired');
 
@@ -262,15 +263,34 @@ async function writeDraftForApproval(
     throw new DomainError('CONFLICT', 'Approval does not match this plan step');
   }
 
-  const existing = await db
-    .select()
-    .from(actionDrafts)
-    .where(eq(actionDrafts.approvalId, approval.id))
-    .limit(1);
-  let draft = existing[0];
-  if (!draft) {
-    try {
-      const [created] = await db
+  const body = draftSummaryText(plan.goal, plan.packExcerpts as PackExcerpt[], step.contextItemIds);
+  const claimedAt = new Date();
+
+  return db.transaction(async (tx) => {
+    const [claimed] = await tx
+      .update(actionApprovals)
+      .set({ usedAt: claimedAt })
+      .where(
+        and(
+          eq(actionApprovals.id, approval.id),
+          isNull(actionApprovals.usedAt),
+          isNull(actionApprovals.revokedAt),
+          gt(actionApprovals.expiresAt, claimedAt),
+        ),
+      )
+      .returning();
+    if (!claimed) {
+      throw new DomainError('CONFLICT', 'Approval is no longer usable');
+    }
+
+    const existing = await tx
+      .select()
+      .from(actionDrafts)
+      .where(eq(actionDrafts.approvalId, approval.id))
+      .limit(1);
+    let draft = existing[0];
+    if (!draft) {
+      const [created] = await tx
         .insert(actionDrafts)
         .values({
           approvalId: approval.id,
@@ -281,46 +301,126 @@ async function writeDraftForApproval(
         })
         .returning();
       draft = created;
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      const raced = await db
-        .select()
-        .from(actionDrafts)
-        .where(eq(actionDrafts.approvalId, approval.id))
-        .limit(1);
-      draft = raced[0];
     }
-  }
-  if (!draft) throw new DomainError('INVARIANT_VIOLATION', 'Draft was not stored');
+    if (!draft) throw new DomainError('INVARIANT_VIOLATION', 'Draft was not stored');
 
-  const body = draftSummaryText(plan.goal, plan.packExcerpts as PackExcerpt[], step.contextItemIds);
-  const [written] = await db
-    .update(actionDrafts)
-    .set({ status: 'written', body, updatedAt: new Date() })
-    .where(eq(actionDrafts.id, draft.id))
-    .returning();
-  await db
+    const [written] = await tx
+      .update(actionDrafts)
+      .set({ status: 'written', body, updatedAt: claimedAt })
+      .where(eq(actionDrafts.id, draft.id))
+      .returning();
+    if (!written) throw new DomainError('INVARIANT_VIOLATION', 'Draft was not written');
+
+    await writeAuditEvent(tx as unknown as Database, {
+      action: 'plan.draft.written',
+      resourceType: 'action_draft',
+      resourceId: written.id,
+      actorUserId: userId,
+      organizationId: approval.organizationId,
+      ...(approval.projectId ? { projectId: approval.projectId } : {}),
+      ...(approval.workspaceId ? { workspaceId: approval.workspaceId } : {}),
+      metadata: { planId: plan.id, stepId: step.stepKey, capability: step.capability },
+    });
+
+    return {
+      id: written.id,
+      approvalId: approval.id,
+      planId: plan.id,
+      stepId: step.stepKey,
+      status: 'written' as const,
+      body,
+    };
+  });
+}
+
+async function revokeApprovalForScope(
+  db: Database,
+  userId: string,
+  planId: string,
+  approvalId: string,
+  scope: { projectId?: string; workspaceId?: string },
+) {
+  const rows = await db
+    .select()
+    .from(actionApprovals)
+    .where(eq(actionApprovals.id, approvalId))
+    .limit(1);
+  const approval = rows[0];
+  if (
+    !approval ||
+    approval.planId !== planId ||
+    (scope.projectId && approval.projectId !== scope.projectId) ||
+    (scope.workspaceId && approval.workspaceId !== scope.workspaceId)
+  ) {
+    throw new DomainError('NOT_FOUND', 'Approval not found');
+  }
+  if (approval.requestedByUserId !== userId) {
+    throw new DomainError('FORBIDDEN', 'This approval belongs to another person');
+  }
+  const usability = approvalUsability(
+    { expiresAt: approval.expiresAt, usedAt: approval.usedAt, revokedAt: approval.revokedAt },
+    new Date(),
+  );
+  if (usability === 'used') throw new DomainError('CONFLICT', 'Approval was already used');
+  if (usability === 'revoked') throw new DomainError('CONFLICT', 'Approval was already revoked');
+  if (usability === 'expired') throw new DomainError('CONFLICT', 'Approval has expired');
+
+  const revokedAt = new Date();
+  const [revoked] = await db
     .update(actionApprovals)
-    .set({ usedAt: new Date() })
-    .where(eq(actionApprovals.id, approval.id));
+    .set({ revokedAt })
+    .where(
+      and(
+        eq(actionApprovals.id, approval.id),
+        isNull(actionApprovals.usedAt),
+        isNull(actionApprovals.revokedAt),
+        gt(actionApprovals.expiresAt, revokedAt),
+      ),
+    )
+    .returning();
+  if (!revoked) {
+    throw new DomainError('CONFLICT', 'Approval is no longer revocable');
+  }
+
   await writeAuditEvent(db, {
-    action: 'plan.draft.written',
-    resourceType: 'action_draft',
-    resourceId: draft.id,
+    action: 'plan.approval.revoked',
+    resourceType: 'action_approval',
+    resourceId: approval.id,
     actorUserId: userId,
     organizationId: approval.organizationId,
-    ...(approval.projectId ? { projectId: approval.projectId } : {}),
-    ...(approval.workspaceId ? { workspaceId: approval.workspaceId } : {}),
-    metadata: { planId: plan.id, stepId: step.stepKey, capability: step.capability },
+    ...(scope.projectId ? { projectId: scope.projectId } : {}),
+    ...(scope.workspaceId ? { workspaceId: scope.workspaceId } : {}),
+    metadata: { planId, stepId: approval.stepKey, capability: approval.capability },
   });
+
   return {
-    id: written?.id ?? draft.id,
     approvalId: approval.id,
-    planId: plan.id,
-    stepId: step.stepKey,
-    status: 'written' as const,
-    body,
+    planId,
+    stepId: approval.stepKey,
+    revokedAt: revoked.revokedAt!.toISOString(),
   };
+}
+
+export async function revokeProjectDraftApproval(
+  db: Database,
+  userId: string,
+  projectId: string,
+  planId: string,
+  approvalId: string,
+) {
+  await requireProjectAccess(db, userId, projectId);
+  return revokeApprovalForScope(db, userId, planId, approvalId, { projectId });
+}
+
+export async function revokeWorkspaceDraftApproval(
+  db: Database,
+  userId: string,
+  workspaceId: string,
+  planId: string,
+  approvalId: string,
+) {
+  await requireWorkspaceAccess(db, userId, workspaceId);
+  return revokeApprovalForScope(db, userId, planId, approvalId, { workspaceId });
 }
 
 export async function writeProjectDraft(
@@ -355,11 +455,6 @@ export async function writeWorkspaceDraft(
     .limit(1);
   if (approval[0]?.planId !== planId) throw new DomainError('NOT_FOUND', 'Approval not found');
   return writeDraftForApproval(db, userId, approvalId, { workspaceId });
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  const current = error as { code?: string; cause?: { code?: string } };
-  return current.code === '23505' || current.cause?.code === '23505';
 }
 
 export async function getProjectDraft(

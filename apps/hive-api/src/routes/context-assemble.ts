@@ -7,6 +7,7 @@ import {
 } from '@hive/contracts';
 import { z } from 'zod';
 import { requireUserAuth } from '../plugins/auth.js';
+import { createRateLimitPreHandler } from '../plugins/rate-limit.js';
 import {
   assembleProjectContextPack,
   assembleWorkspaceContextPack,
@@ -14,11 +15,17 @@ import {
 
 export async function registerContextAssembleRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+  // Rate limit: 40 pack assemblies per minute per authenticated user.
+  const assembleRateLimit = createRateLimitPreHandler(app, 'context.assemble', {
+    max: 40,
+    windowMs: 60_000,
+    keyBy: 'user',
+  });
 
   typed.post(
     '/api/v1/projects/:projectId/context/assemble',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, assembleRateLimit],
       schema: {
         tags: ['context-assemble'],
         params: z.object({ projectId: z.string().uuid() }),
@@ -51,7 +58,7 @@ export async function registerContextAssembleRoutes(app: FastifyInstance) {
   typed.post(
     '/api/v1/workspaces/:workspaceId/context/assemble',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, assembleRateLimit],
       schema: {
         tags: ['context-assemble'],
         params: z.object({ workspaceId: z.string().uuid() }),

@@ -16,6 +16,7 @@ export const ApiConfigSchema = SharedEnvSchema.extend({
   HIVE_API_PORT: z.coerce.number().int().positive().default(3010),
   HIVE_ANSWER_MODEL_URL: z.string().url().optional(),
   HIVE_ANSWER_MODEL_API_KEY: z.string().min(1).optional(),
+  HIVE_TRUST_PROXY_CIDRS: z.string().optional(),
 });
 
 export type ApiConfig = z.infer<typeof ApiConfigSchema>;

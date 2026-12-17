@@ -383,9 +383,9 @@ export const contextPlans = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
-    createdByUserId: uuid('created_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     status: contextPlanStatusEnum('status').notNull(),
     goal: text('goal').notNull(),
     risk: contextPlanRiskEnum('risk').notNull(),
@@ -448,12 +448,13 @@ export const actionApprovals = pgTable(
       .references(() => contextPlans.id, { onDelete: 'cascade' }),
     stepKey: text('step_key').notNull(),
     capability: text('capability').notNull(),
-    requestedByUserId: uuid('requested_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     inputDigest: text('input_digest').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     usedAt: timestamp('used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -514,9 +515,9 @@ export const projectInvitations = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
     status: projectInvitationStatusEnum('status').notNull().default('pending'),
-    invitedByUserId: uuid('invited_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    invitedByUserId: uuid('invited_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     acceptedByUserId: uuid('accepted_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -542,12 +543,12 @@ export const workItems = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     details: text('details').notNull().default(''),
-    ownerUserId: uuid('owner_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    createdByUserId: uuid('created_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     status: workItemStatusEnum('status').notNull().default('open'),
     ...timestamps,
   },

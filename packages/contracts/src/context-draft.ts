@@ -25,5 +25,13 @@ export const WriteDraftRequestSchema = z.object({
   approvalId: z.string().uuid(),
 });
 
+export const RevokeApprovalResponseSchema = z.object({
+  approvalId: z.string().uuid(),
+  planId: z.string().uuid(),
+  stepId: z.string(),
+  revokedAt: z.string().datetime(),
+});
+
 export type ActionApprovalResponse = z.infer<typeof ActionApprovalResponseSchema>;
 export type ActionDraftResponse = z.infer<typeof ActionDraftResponseSchema>;
+export type RevokeApprovalResponse = z.infer<typeof RevokeApprovalResponseSchema>;

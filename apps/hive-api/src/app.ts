@@ -48,8 +48,13 @@ export async function buildApp(options: BuildAppOptions) {
     level: options.config.LOG_LEVEL,
   });
 
+  const trustedProxies = options.config.HIVE_TRUST_PROXY_CIDRS?.split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
   const app = Fastify({
     loggerInstance: logger,
+    trustProxy: trustedProxies && trustedProxies.length > 0 ? trustedProxies : false,
     genReqId: (req) => createRequestId(req.headers['x-request-id']?.toString()),
     requestIdHeader: 'x-request-id',
   }).withTypeProvider<ZodTypeProvider>();

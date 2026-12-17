@@ -41,7 +41,7 @@ export const WorkItemSchema = z.object({
   projectId: z.string().uuid(),
   title: z.string(),
   details: z.string(),
-  ownerUserId: z.string().uuid(),
+  ownerUserId: z.string().uuid().nullable(),
   status: z.enum(['open', 'done']),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

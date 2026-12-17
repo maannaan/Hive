@@ -101,6 +101,18 @@ describe.runIf(runIntegration)('postgres dependency edges', () => {
         contentHash: 'dep-hash-notes-00001',
         contentText: 'the lib helper is mentioned here',
       },
+      {
+        itemType: 'document' as const,
+        relativePath: '../secret',
+        contentHash: 'dep-hash-trav-00001',
+        contentText: 'traversal payload',
+      },
+      {
+        itemType: 'document' as const,
+        relativePath: 'ops/caller.ts',
+        contentHash: 'dep-hash-call-00001',
+        contentText: 'include ../secret and foo/../../other',
+      },
     ];
 
     const preview = await app.inject({

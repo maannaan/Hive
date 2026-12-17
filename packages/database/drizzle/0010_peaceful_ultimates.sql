@@ -1,0 +1,1 @@
+ALTER TABLE "action_approvals" ADD COLUMN "revoked_at" timestamp with time zone;
