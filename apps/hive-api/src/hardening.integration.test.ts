@@ -137,13 +137,15 @@ async function setupUserProjectWorkspace(
     payload: { query: 'beta', limit: 10, offset: 0 },
   });
   expect(query.statusCode).toBe(200);
-  const evidence = (
+  const evidenceList = (
     query.json() as {
-      items: Array<{
+      evidence: Array<{
         evidenceRef: { contextItemId: string; scope: 'project_shared'; shareId: string };
       }>;
     }
-  ).items[0]!;
+  ).evidence;
+  expect(evidenceList.length).toBeGreaterThan(0);
+  const evidence = evidenceList[0]!;
 
   return { userId: user.id, token, organizationId, projectId, workspaceId, credential, evidence };
 }

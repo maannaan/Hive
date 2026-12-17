@@ -146,7 +146,7 @@ jobs:
         run: |
           docker compose -f infrastructure/docker/docker-compose.yml up -d temporal-postgresql temporal
           for i in $(seq 1 45); do
-            if node --input-type=module -e "import { Connection } from '@temporalio/client'; const conn = await Connection.connect({ address: 'localhost:7233' }); await conn.workflowService.describeNamespace({ namespace: 'default' }); await conn.close();" >/dev/null 2>&1; then
+            if pnpm --filter @hive/hive-api exec node --input-type=module -e "import { Connection, Client } from '@temporalio/client'; const connection = await Connection.connect({ address: 'localhost:7233' }); try { const client = new Client({ connection, namespace: 'default' }); await client.workflowService.getSystemInfo({}); await client.workflowService.describeNamespace({ namespace: 'default' }); } finally { await connection.close(); }"; then
               echo "Temporal default namespace is ready"
               exit 0
             fi
