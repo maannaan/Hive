@@ -166,8 +166,8 @@ describe.runIf(runIntegration)('account export and deletion', () => {
     });
     expect(bobWorkItems.statusCode).toBe(200);
     const items = (
-      bobWorkItems.json() as { items: Array<{ id: string; ownerUserId: string | null }> }
-    ).items;
+      bobWorkItems.json() as { workItems: Array<{ id: string; ownerUserId: string | null }> }
+    ).workItems;
     expect(items.some((item) => item.id === workItemId && item.ownerUserId === null)).toBe(true);
   }, 60_000);
 });

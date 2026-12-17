@@ -57,18 +57,21 @@ async function setupUserProjectWorkspace(
   });
   const workspaceId = (ws.json() as { workspace: { id: string } }).workspace.id;
 
-  await app.inject({
+  const permRes = await app.inject({
     method: 'PATCH',
     url: `/api/v1/workspaces/${workspaceId}/permissions`,
     headers: authHeaders(token),
     payload: {
-      shareContext: true,
-      shareFiles: true,
-      shareCommands: false,
-      allowInboundSync: true,
-      shareToProject: true,
+      permissions: {
+        shareContext: true,
+        shareFiles: true,
+        shareCommands: false,
+        allowInboundSync: true,
+        shareToProject: true,
+      },
     },
   });
+  expect(permRes.statusCode).toBe(200);
 
   const codeRes = await app.inject({
     method: 'POST',
