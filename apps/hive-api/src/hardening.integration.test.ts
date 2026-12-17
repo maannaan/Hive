@@ -82,7 +82,9 @@ async function setupUserProjectWorkspace(
     url: '/api/v1/workspaces/enroll',
     payload: { enrollmentCode },
   });
-  const credential = (enrollRes.json() as { workspaceCredential: string }).workspaceCredential;
+  expect(enrollRes.statusCode).toBe(200);
+  const credential = (enrollRes.json() as { credential: string }).credential;
+  expect(credential).toBeTruthy();
 
   const preview = await app.inject({
     method: 'POST',

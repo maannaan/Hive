@@ -74,11 +74,12 @@ describe.runIf(runIntegration)('account export and deletion', () => {
       payload: { email: `acct-bob-${suffix}@example.com` },
     });
     expect(inviteRes.statusCode).toBe(201);
-    const inviteToken = (inviteRes.json() as { token: string }).token;
+    const invitationId = (inviteRes.json() as { invitation: { id: string } }).invitation.id;
+    expect(invitationId).toBeTruthy();
 
     const acceptRes = await app.inject({
       method: 'POST',
-      url: `/api/v1/invitations/${inviteToken}/accept`,
+      url: `/api/v1/invitations/${invitationId}/accept`,
       headers: authHeaders(bob.token),
     });
     expect(acceptRes.statusCode).toBe(200);

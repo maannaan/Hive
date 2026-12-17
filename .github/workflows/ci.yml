@@ -129,7 +129,7 @@ jobs:
       TEMPORAL_ADDRESS: localhost:7233
       HIVE_INTEGRATION: '1'
       NODE_ENV: test
-      LOG_LEVEL: silent
+      LOG_LEVEL: info
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -145,27 +145,35 @@ jobs:
       - name: Start Temporal for worker lane
         run: |
           docker compose -f infrastructure/docker/docker-compose.yml up -d temporal-postgresql temporal
-          for i in $(seq 1 30); do
-            if nc -z localhost 7233; then
-              echo "Temporal is ready"
+          for i in $(seq 1 45); do
+            if docker exec hive-temporal temporal operator namespace describe default >/dev/null 2>&1; then
+              echo "Temporal default namespace is ready"
               exit 0
             fi
             sleep 2
           done
-          echo "Temporal did not become ready in time"
+          echo "Temporal did not become ready with default namespace in time"
+          docker compose -f infrastructure/docker/docker-compose.yml ps
+          docker compose -f infrastructure/docker/docker-compose.yml logs --tail=100 temporal temporal-postgresql
           exit 1
       - name: Run Temporal workflow integration test with hive-worker
         run: |
           pnpm --filter @hive/hive-worker start &
           WORKER_PID=$!
-          sleep 3
-          if ! kill -0 "$WORKER_PID" 2>/dev/null; then
-            echo "hive-worker exited before test run"
-            exit 1
-          fi
+          for i in $(seq 1 10); do
+            if ! kill -0 "$WORKER_PID" 2>/dev/null; then
+              echo "hive-worker exited before test run"
+              exit 1
+            fi
+            sleep 1
+          done
           set +e
           pnpm --filter @hive/hive-api exec vitest run src/workflow.integration.test.ts
           TEST_EXIT=$?
+          if ! kill -0 "$WORKER_PID" 2>/dev/null; then
+            echo "hive-worker exited unexpectedly during test run"
+            exit 1
+          fi
           kill "$WORKER_PID" 2>/dev/null || true
           wait "$WORKER_PID" 2>/dev/null || true
           exit $TEST_EXIT
