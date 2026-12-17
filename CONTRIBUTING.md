@@ -41,7 +41,7 @@ Eye calls the Hive API. It does not import `@hive/database`.
 - A change that touches auth, shares, retrieval, assembly, or answers needs a look at [docs/security/launch-notes.md](docs/security/launch-notes.md). Do not widen what a model, a client, or a stolen id can read.
 - Evidence and share ids stay references. Resolve them through the existing getters.
 - Commits follow the history already on `main`: `feat:`, `fix:`, `docs:`, or `chore:`, with the reason in the subject.
-- Run `pnpm typecheck`, `pnpm test`, `pnpm lint`, and `pnpm format:check` before opening a pull request. Integration tests need Postgres. The workflow integration test also needs the worker.
+- Run `pnpm typecheck`, `pnpm test`, `pnpm lint`, and `pnpm format:check` before opening a pull request. Integration tests need Postgres. The workflow integration test also needs the worker. GitHub Actions runs the same gate, except the Temporal workflow test, which stays local until CI starts the worker.
 
 ```bash
 pnpm typecheck

@@ -36,6 +36,41 @@
       "when": 1795891353791,
       "tag": "0004_productive_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797440080700,
+      "tag": "0005_workable_colleen_wing",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797440294445,
+      "tag": "0006_spooky_patch",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797440450661,
+      "tag": "0007_common_sugar_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797440869734,
+      "tag": "0008_vengeful_magus",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797444167548,
+      "tag": "0009_sloppy_charles_xavier",
+      "breakpoints": true
     }
   ]
 }

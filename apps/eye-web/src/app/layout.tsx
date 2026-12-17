@@ -1,38 +1,20 @@
 import type { Metadata } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
 
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
+
 export const metadata: Metadata = {
-  title: 'Eye — Hive',
-  description: 'Eye is the user-facing application built on Hive.',
+  title: 'Hive',
+  description: 'Shared project context, with the authorization still attached.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <div className="min-h-screen">
-          <header className="border-b border-[color:rgba(20,32,27,0.12)] px-6 py-4 backdrop-blur">
-            <div className="mx-auto flex max-w-5xl items-center justify-between gap-6">
-              <div>
-                <p className="text-xs uppercase tracking-[0.24em] text-[color:var(--hive-moss)]">
-                  Built on Hive
-                </p>
-                <h1 className="text-3xl font-semibold tracking-tight text-[color:var(--hive-forest)]">
-                  Eye
-                </h1>
-              </div>
-              <nav className="flex gap-4 text-sm text-[color:var(--hive-ink)]">
-                <a href="/">Overview</a>
-                <a href="/#organizations">Organizations</a>
-                <a href="/#projects">Projects</a>
-                <a href="/#workspaces">Workspaces</a>
-              </nav>
-            </div>
-          </header>
-          <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>
-        </div>
-      </body>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

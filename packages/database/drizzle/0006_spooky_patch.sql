@@ -1,0 +1,1 @@
+ALTER TABLE "context_plans" ADD COLUMN "pack_excerpts" jsonb DEFAULT '[]'::jsonb NOT NULL;

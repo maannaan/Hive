@@ -9,6 +9,15 @@ import {
   userApiTokens,
   users,
   projectContextShares,
+  contextPlans,
+  contextPlanSteps,
+  actionApprovals,
+  actionDrafts,
+  projectInvitations,
+  projectMemberships,
+  graphEdges,
+  graphNodes,
+  workItems,
   workspaceContextItems,
   workspaceCredentials,
   workspaceEnrollmentCodes,
@@ -30,6 +39,15 @@ describe('database schema', () => {
     expect(workspaceSyncRuns).toBeDefined();
     expect(workspaceContextItems).toBeDefined();
     expect(projectContextShares).toBeDefined();
+    expect(contextPlans).toBeDefined();
+    expect(contextPlanSteps).toBeDefined();
+    expect(actionApprovals).toBeDefined();
+    expect(actionDrafts).toBeDefined();
+    expect(projectMemberships).toBeDefined();
+    expect(projectInvitations).toBeDefined();
+    expect(workItems).toBeDefined();
+    expect(graphNodes).toBeDefined();
+    expect(graphEdges).toBeDefined();
     expect(tasks).toBeDefined();
     expect(taskEvents).toBeDefined();
   });
