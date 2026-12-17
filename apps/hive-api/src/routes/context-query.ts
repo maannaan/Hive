@@ -4,6 +4,7 @@ import { ContextQueryRequestSchema, ContextQueryResponseSchema } from '@hive/con
 import type { ContextItemType } from '@hive/domain';
 import { z } from 'zod';
 import { requireUserAuth } from '../plugins/auth.js';
+import { createRateLimitPreHandler } from '../plugins/rate-limit.js';
 import {
   queryProjectContextEvidence,
   queryWorkspaceContextEvidence,
@@ -31,11 +32,17 @@ function toServiceInput(body: z.infer<typeof ContextQueryRequestSchema>) {
 
 export async function registerContextQueryRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+  // Rate limit: 60 evidence queries per minute per authenticated user.
+  const queryRateLimit = createRateLimitPreHandler(app, 'context.query', {
+    max: 60,
+    windowMs: 60_000,
+    keyBy: 'user',
+  });
 
   typed.post(
     '/api/v1/projects/:projectId/context/query',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, queryRateLimit],
       schema: {
         tags: ['context-query'],
         params: z.object({ projectId: z.string().uuid() }),
@@ -55,7 +62,7 @@ export async function registerContextQueryRoutes(app: FastifyInstance) {
   typed.post(
     '/api/v1/workspaces/:workspaceId/context/query',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, queryRateLimit],
       schema: {
         tags: ['context-query'],
         params: z.object({ workspaceId: z.string().uuid() }),

@@ -100,6 +100,38 @@ pnpm db:migrate
 | Worker cannot find workflows | Running wrong entry          | Use `start` after `pnpm build`, or `dev` with tsx |
 | Eye shows unreachable        | API not running or wrong URL | Set `NEXT_PUBLIC_HIVE_API_URL`                    |
 
+## Recovery
+
+### Postgres down
+
+```bash
+pnpm infra:logs
+pnpm infra:up
+curl http://localhost:3010/ready
+pnpm db:migrate
+```
+
+### Temporal down
+
+Check `hive-temporal` and `hive-temporal-postgres` in `docker ps`. Restart with `pnpm infra:up`, wait ~30s for `temporalio/auto-setup` to finish initializing, and confirm Temporal UI responds at http://localhost:8080.
+
+### Connector offline
+
+Verify the workspace status and permissions in Eye (`shareContext`, `shareFiles`, `allowInboundSync`, `shareToProject`). Credentials live under `~/.hive/connector/`; if the workspace was revoked, register a new enrollment code and re-run `enroll`, `connect`, `preview`, and `sync --approve`.
+
+### Re-running migrations
+
+```bash
+pnpm db:migrate
+```
+
+Drizzle tracks applied migrations in Postgres, so re-running `pnpm db:migrate` is safe and applies only pending migrations.
+
+### Rate-limit and proxy notes (beta)
+
+- Rate-limit counters in `hive-api` are stored in-process (capped at 10,000 active buckets per instance). In multi-process or multi-replica deployments, effective limits scale with replica count.
+- `trustProxy` is disabled by default so clients cannot spoof `X-Forwarded-For`. If running `hive-api` behind a reverse proxy, set `HIVE_TRUST_PROXY_CIDRS` to an explicit comma-separated allowlist of proxy IPs/CIDRs.
+
 ## Git safety
 
 Operate git only inside this repository:

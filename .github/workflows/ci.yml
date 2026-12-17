@@ -105,15 +105,83 @@ jobs:
       - name: API integration tests
         run: pnpm --filter @hive/hive-api exec vitest run --exclude src/workflow.integration.test.ts
 
+  worker-integration:
+    name: worker integration
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hive
+          POSTGRES_PASSWORD: hive
+          POSTGRES_DB: hive
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hive -d hive"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://hive:hive@localhost:5432/hive
+      TEMPORAL_ADDRESS: localhost:7233
+      HIVE_INTEGRATION: '1'
+      NODE_ENV: test
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @hive/hive-api... --filter @hive/hive-worker... build
+      - run: pnpm db:migrate
+      - name: Start Temporal for worker lane
+        run: |
+          docker compose -f infrastructure/docker/docker-compose.yml up -d temporal-postgresql temporal
+          for i in $(seq 1 30); do
+            if nc -z localhost 7233; then
+              echo "Temporal is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Temporal did not become ready in time"
+          exit 1
+      - name: Run Temporal workflow integration test with hive-worker
+        run: |
+          pnpm --filter @hive/hive-worker start &
+          WORKER_PID=$!
+          sleep 3
+          if ! kill -0 "$WORKER_PID" 2>/dev/null; then
+            echo "hive-worker exited before test run"
+            exit 1
+          fi
+          set +e
+          pnpm --filter @hive/hive-api exec vitest run src/workflow.integration.test.ts
+          TEST_EXIT=$?
+          kill "$WORKER_PID" 2>/dev/null || true
+          wait "$WORKER_PID" 2>/dev/null || true
+          exit $TEST_EXIT
+      - name: Stop Temporal containers
+        if: always()
+        run: docker compose -f infrastructure/docker/docker-compose.yml down
+
   result:
     name: CI
-    needs: [preflight, typecheck, unit, integration]
+    needs: [preflight, typecheck, unit, integration, worker-integration]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every lane
         run: |
-          results="${{ needs.preflight.result }} ${{ needs.typecheck.result }} ${{ needs.unit.result }} ${{ needs.integration.result }}"
+          results="${{ needs.preflight.result }} ${{ needs.typecheck.result }} ${{ needs.unit.result }} ${{ needs.integration.result }} ${{ needs.worker-integration.result }}"
           echo "$results"
           for result in $results; do
             if [ "$result" != "success" ]; then

@@ -39,9 +39,10 @@ export function approvalScopeKey(input: {
 }
 
 export function approvalUsability(
-  input: { expiresAt: Date; usedAt: Date | null },
+  input: { expiresAt: Date; usedAt: Date | null; revokedAt?: Date | null },
   now: Date,
-): 'ok' | 'expired' | 'used' {
+): 'ok' | 'expired' | 'used' | 'revoked' {
+  if (input.revokedAt) return 'revoked';
   if (input.usedAt) return 'used';
   if (input.expiresAt.getTime() <= now.getTime()) return 'expired';
   return 'ok';

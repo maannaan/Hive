@@ -108,7 +108,7 @@ Every pull request and every push to `main` runs [CI](https://github.com/maannaa
 | integration       | Identity, shares, retrieval, packs, answers, plans, drafts, team, and dependency edges against Postgres |
 | CI                | The four lanes above all passed                                                                         |
 
-The Temporal workflow test still runs locally, with Postgres and `hive-worker` up. CI does not start that worker yet. Prompt-injection tests, failure drills, and a worker lane belong with beta hardening, when those tests exist.
+The Temporal workflow test runs in its own CI worker lane alongside Postgres and `hive-worker`, and can also be run locally with `pnpm infra:up`. For Postgres, Temporal, connector, or migration recovery steps, see the [recovery notes](docs/development/local-setup.md#recovery).
 
 ## Quick start
 

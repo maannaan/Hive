@@ -33,3 +33,42 @@ export type AuthTokenResponse = z.infer<typeof AuthTokenResponseSchema>;
 export const MeResponseSchema = z.object({
   user: UserSchema,
 });
+
+export const AccountExportResponseSchema = z.object({
+  exportedAt: z.string().datetime(),
+  user: UserSchema,
+  memberships: z.object({
+    organizations: z.array(
+      z.object({
+        organizationId: z.string().uuid(),
+        organizationName: z.string(),
+        role: z.enum(['owner', 'admin', 'member']),
+      }),
+    ),
+    projects: z.array(
+      z.object({
+        projectId: z.string().uuid(),
+        projectName: z.string(),
+        organizationId: z.string().uuid(),
+        role: z.enum(['owner', 'admin', 'member']),
+      }),
+    ),
+  }),
+  ownedProjects: z.array(
+    z.object({
+      id: z.string().uuid(),
+      organizationId: z.string().uuid(),
+      name: z.string(),
+      description: z.string().nullable(),
+      createdAt: z.string().datetime(),
+    }),
+  ),
+});
+
+export const DeleteAccountResponseSchema = z.object({
+  deleted: z.literal(true),
+  userId: z.string().uuid(),
+});
+
+export type AccountExportResponse = z.infer<typeof AccountExportResponseSchema>;
+export type DeleteAccountResponse = z.infer<typeof DeleteAccountResponseSchema>;

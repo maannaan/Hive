@@ -7,6 +7,7 @@ import {
 } from '@hive/contracts';
 import { z } from 'zod';
 import { requireUserAuth } from '../plugins/auth.js';
+import { createRateLimitPreHandler } from '../plugins/rate-limit.js';
 import {
   getProjectPlan,
   getWorkspacePlan,
@@ -38,6 +39,12 @@ function toEvidence(
 
 export async function registerContextPlanRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+  // Rate limit: 20 plan proposals per minute per authenticated user.
+  const planRateLimit = createRateLimitPreHandler(app, 'context.plan', {
+    max: 20,
+    windowMs: 60_000,
+    keyBy: 'user',
+  });
   const model = {
     url: app.config.HIVE_ANSWER_MODEL_URL,
     apiKey: app.config.HIVE_ANSWER_MODEL_API_KEY,
@@ -46,7 +53,7 @@ export async function registerContextPlanRoutes(app: FastifyInstance) {
   typed.post(
     '/api/v1/projects/:projectId/context/plan',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, planRateLimit],
       schema: {
         tags: ['context-plan'],
         params: z.object({ projectId: z.string().uuid() }),
@@ -89,7 +96,7 @@ export async function registerContextPlanRoutes(app: FastifyInstance) {
   typed.post(
     '/api/v1/workspaces/:workspaceId/context/plan',
     {
-      preHandler: requireUserAuth,
+      preHandler: [requireUserAuth, planRateLimit],
       schema: {
         tags: ['context-plan'],
         params: z.object({ workspaceId: z.string().uuid() }),

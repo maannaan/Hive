@@ -1,12 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
+  AccountExportResponseSchema,
   AuthTokenResponseSchema,
   CreateEnrollmentCodeResponseSchema,
   CreateOrganizationRequestSchema,
   CreateOrganizationResponseSchema,
   CreateProjectRequestSchema,
   CreateProjectResponseSchema,
+  DeleteAccountResponseSchema,
   EnrollWorkspaceRequestSchema,
   EnrollWorkspaceResponseSchema,
   GetWorkspaceResponseSchema,
@@ -26,7 +28,13 @@ import {
 import { DomainError } from '@hive/domain';
 import { z } from 'zod';
 import { requireUserAuth, requireWorkspaceAuth } from '../plugins/auth.js';
-import { loginUser, registerUser } from '../services/auth-service.js';
+import { createRateLimitPreHandler } from '../plugins/rate-limit.js';
+import {
+  deleteUserAccount,
+  exportUserAccount,
+  loginUser,
+  registerUser,
+} from '../services/auth-service.js';
 import { createOrganization, listOrganizationsForUser } from '../services/organizations.js';
 import { createProject, listProjectsForOrganization } from '../services/projects.js';
 import { serializeUser } from '../services/serialize.js';
@@ -44,10 +52,22 @@ import {
 
 export async function registerIdentityRoutes(app: FastifyInstance) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+  // Rate limits: 10 registrations/min and 20 logins/min per client IP.
+  const registerRateLimit = createRateLimitPreHandler(app, 'auth.register', {
+    max: 10,
+    windowMs: 60_000,
+    keyBy: 'ip',
+  });
+  const loginRateLimit = createRateLimitPreHandler(app, 'auth.login', {
+    max: 20,
+    windowMs: 60_000,
+    keyBy: 'ip',
+  });
 
   typed.post(
     '/api/v1/auth/register',
     {
+      preHandler: registerRateLimit,
       schema: {
         tags: ['auth'],
         body: RegisterRequestSchema,
@@ -63,6 +83,7 @@ export async function registerIdentityRoutes(app: FastifyInstance) {
   typed.post(
     '/api/v1/auth/login',
     {
+      preHandler: loginRateLimit,
       schema: {
         tags: ['auth'],
         body: LoginRequestSchema,
@@ -87,6 +108,30 @@ export async function registerIdentityRoutes(app: FastifyInstance) {
       }
       return { user: serializeUser(request.authUser) };
     },
+  );
+
+  typed.get(
+    '/api/v1/me/export',
+    {
+      preHandler: requireUserAuth,
+      schema: {
+        tags: ['auth'],
+        response: { 200: AccountExportResponseSchema },
+      },
+    },
+    async (request) => exportUserAccount(app.database.db, request.authUser!.id),
+  );
+
+  typed.delete(
+    '/api/v1/me',
+    {
+      preHandler: requireUserAuth,
+      schema: {
+        tags: ['auth'],
+        response: { 200: DeleteAccountResponseSchema },
+      },
+    },
+    async (request) => deleteUserAccount(app.database.db, request.authUser!.id),
   );
 
   typed.post(

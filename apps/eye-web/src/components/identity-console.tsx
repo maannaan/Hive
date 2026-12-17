@@ -202,7 +202,7 @@ export function IdentityConsole() {
   const [activityEvents, setActivityEvents] = useState<Array<{ id: string; action: string }>>([]);
   const [workItemTitle, setWorkItemTitle] = useState('');
   const [workItems, setWorkItems] = useState<
-    Array<{ id: string; title: string; ownerUserId: string }>
+    Array<{ id: string; title: string; ownerUserId: string | null }>
   >([]);
   const [handoffEmail, setHandoffEmail] = useState('');
   const [dependentsByItem, setDependentsByItem] = useState<Record<string, string[]>>({});

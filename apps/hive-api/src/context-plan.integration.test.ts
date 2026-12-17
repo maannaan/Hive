@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { loadApiConfig } from '@hive/config';
+import { actionApprovals } from '@hive/database';
 import { buildApp } from './app.js';
 
 const runIntegration = process.env.HIVE_INTEGRATION === '1';
@@ -253,6 +255,110 @@ describe.runIf(runIntegration)('context plan layer', () => {
     });
     expect(fetched.statusCode).toBe(200);
     expect((fetched.json() as { body: string }).body).toContain('alpha body one');
+
+    // Overlapping draft writes: only one may claim the approval; the other gets 409.
+    const raceApproved = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(raceApproved.statusCode).toBe(200);
+    const raceApproval = raceApproved.json() as { approvalId: string };
+    const [raceA, raceB] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+        headers: authHeaders(alice.token),
+        payload: { approvalId: raceApproval.approvalId },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+        headers: authHeaders(alice.token),
+        payload: { approvalId: raceApproval.approvalId },
+      }),
+    ]);
+    expect([raceA.statusCode, raceB.statusCode].sort()).toEqual([200, 409]);
+
+    // Revoke an unused approval: requester can revoke, and subsequent draft write is 409.
+    const revocableApproved = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(revocableApproved.statusCode).toBe(200);
+    const revocable = revocableApproved.json() as { approvalId: string };
+    const revoked = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals/${revocable.approvalId}/revoke`,
+      headers: authHeaders(alice.token),
+    });
+    expect(revoked.statusCode).toBe(200);
+    expect((revoked.json() as { revokedAt: string }).revokedAt).toBeTruthy();
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+          headers: authHeaders(alice.token),
+          payload: { approvalId: revocable.approvalId },
+        })
+      ).statusCode,
+    ).toBe(409);
+
+    // Revoking an already-used approval returns 409.
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals/${approval.approvalId}/revoke`,
+          headers: authHeaders(alice.token),
+        })
+      ).statusCode,
+    ).toBe(409);
+
+    // Non-requester revocation returns 403.
+    const nonRequesterApprovalRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals`,
+      headers: authHeaders(alice.token),
+      payload: { stepId: 'step-1' },
+    });
+    expect(nonRequesterApprovalRes.statusCode).toBe(200);
+    const nonRequesterApproval = nonRequesterApprovalRes.json() as {
+      approvalId: string;
+      expiresAt: string;
+    };
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/approvals/${nonRequesterApproval.approvalId}/revoke`,
+          headers: authHeaders(bob.token),
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // Expired approval (past 15-minute TTL) is rejected with 409 against Postgres.
+    const ttlMs = new Date(nonRequesterApproval.expiresAt).getTime() - Date.now();
+    expect(ttlMs).toBeGreaterThan(14 * 60 * 1000);
+    expect(ttlMs).toBeLessThanOrEqual(15 * 60 * 1000 + 5_000);
+    await app.database.db
+      .update(actionApprovals)
+      .set({ expiresAt: new Date(Date.now() - 1_000) })
+      .where(eq(actionApprovals.id, nonRequesterApproval.approvalId));
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/plans/${body.id}/drafts`,
+          headers: authHeaders(alice.token),
+          payload: { approvalId: nonRequesterApproval.approvalId },
+        })
+      ).statusCode,
+    ).toBe(409);
 
     expect(
       (
